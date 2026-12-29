@@ -231,8 +231,8 @@ V.home = () => {
       <div class="buy"><a class="btn big" href="#sortiment">${t('heroB1')} ${ARROW}</a><a class="btn ghost big" href="#kategorie-brennstoffe">${t('heroB2')}</a></div>
       <ul class="heroticks">${['pRet', 'p2t', 'p3t'].map(k => `<li>${ICK}${t(k)}</li>`).join('')}</ul></div></div>
   </section>
-  ${trustStrip()}
   <section class="picks"><div class="wrap"><div class="pickbar"><h2>${t('picksH')}</h2><div class="prail">${heroPicks.map(hp).join('')}</div></div></div></section>
+  ${trustStrip()}
   <section class="cats2"><div class="wrap">
     <div class="shead"><h2>${t('byCat')}</h2></div>
     <div class="ctiles">${CATIDS.map((c, k) => { const cp = catPhoto(c); return `<a class="ctile c${k + 1}" href="#kategorie-${c}"><span class="ctext"><b>${catName(c)}</b><span>${nProd(AW.PRODUCTS.filter(p => p.cat === c).length)}</span><span class="go">${t('catAll')} ${ARROW}</span></span><span class="cimg">${cp ? stage(cp[0], cp[1], '') : ''}</span></a>`; }).join('')}</div>
@@ -346,11 +346,11 @@ V.produkt = slug => {
         <span class="small">${esc(kindOf(p))}${p.brand ? ' · ' + esc(p.brand) : ''}</span>
         <h1 style="font-size:clamp(28px,4vw,40px)">${esc(pName(p))}</h1>
         ${rating(p)}
-        ${priceBlock(p, v, true)}${p.pellets ? `<a class="calclink" href="#rechner">${t('calcTeaserH')} ${ARROW}</a>` : ''}${notes}
-        ${delivBox(p)}
+        ${priceBlock(p, v, true)}${p.pellets ? `<a class="calclink" href="#rechner">${t('calcTeaserH')} ${ARROW}</a>` : ''}
         ${choose}
         <div class="buy">${st > 0 ? `<div class="qty"><button data-act="qminus" aria-label="${t('qMinus')}">−</button><input id="qty" type="number" inputmode="numeric" min="1" max="${Math.min(99, st)}" value="1" aria-label="${t('quantity')}"><button data-act="qplus" aria-label="${t('qPlus')}">+</button></div>
           <button class="btn" data-act="add" data-slug="${slug}">${t('addCart')}</button>` : `<span class="out">${t('soldOut')}</span>`}</div>
+        ${delivBox(p)}${notes}
         ${glance(p, v)}
         <div class="longdesc"><h2>${t('descH')}</h2><p>${esc(txt(p.desc))}</p>${(AW.LONG && AW.LONG[slug] || []).map(x => `<p>${esc(txt(x))}</p>`).join('')}</div>
         ${infoBlock(slug)}
