@@ -60,7 +60,27 @@ const vLabel = (p, v) => v.kg ? kgLabel(v.kg) : tx('v_' + v.label, v.label);
 const varLabel = p => p.variantLabel === 'Farbe' ? t('colour') : t('quantity');
 const pelletHex = '#c9a46a';
 const hexOf = (p, v) => v.hex || (p.pellets ? pelletHex : '#0094c6');
-const isDevice = p => !p.pellets;
+const isDevice = p => !p.pellets && !p.consumable;  // Elektrogeräte (WEEE, Sicherheitsangaben)
+const isFreight = p => !!(p.pellets || p.freight);  // Palettenware bis zur Bordsteinkante
+/* Mengenangabe unter der Auswahl: „20 Säcke à 15 kg“ oder eigene Packungsangabe */
+const packText = (p, v) => v.bags ? t(v.packWord === 'Pakete' ? 'packsOf' : 'bagsOf', v.bags, v.bagKg) : v.pack ? txt(v.pack) : '';
+
+/* ---------- Voraussichtliches Lieferdatum (v35) ----------
+   Werktage Mo–Fr ohne bundesweite Feiertage, gezählt ab dem nächsten Werktag. */
+const holidays = (() => { const memo = {}; return y => memo[y] || (memo[y] = (() => {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3),
+    h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451),
+    mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1, E = Date.UTC(y, mo - 1, da);
+  const D = n => new Date(E + n * 864e5).toISOString().slice(0, 10);
+  return new Set([`${y}-01-01`, D(-2), D(1), `${y}-05-01`, D(39), D(50), `${y}-10-03`, `${y}-12-25`, `${y}-12-26`]);
+})()); })();
+function addWorkdays(n, from) {
+  const now = from || new Date(); let d = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()); let k = 0;
+  while (k < n) { d += 864e5; const x = new Date(d), wd = x.getUTCDay(); if (wd > 0 && wd < 6 && !holidays(x.getUTCFullYear()).has(x.toISOString().slice(0, 10))) k++; }
+  return new Date(d);
+}
+const dShort = d => new Intl.DateTimeFormat(LOC(), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(d);
+const eta = m => { const [a, b] = m === 'express' ? [2, 3] : [5, 7]; return t('etaL', `${dShort(addWorkdays(a))} – ${dShort(addWorkdays(b))}`); };
 /* Fotos: Variante zuerst, dann gemeinsame Fotos des Produkts (p.photos). Ohne Fotos: Illustration. */
 const photosOf = (p, v) => [...((v && v.photos) || []), ...(p.photos || [])].map(f => `img/${p.slug}/${f}`);
 const firstPhotoVariant = p => p.variants.find(x => x.photos && x.photos.length) || p.variants[0];
@@ -134,7 +154,7 @@ function refreshCart() {
 /* ---------- Bausteine ---------- */
 function priceBlock(p, v, big) {
   const base = v.kg ? ` <span class="small">(${perKg(v)})</span>` : '';
-  const ship = p.pellets ? t('shipPel') : t('shipDev');
+  const ship = isFreight(p) ? t('shipPel') : t('shipDev');
   return `<div class="price"${big ? ' style="font-size:30px"' : ''}>${p.from && !big ? t('from') : ''}${eur(v.price)}${base}</div>
     <div class="small">${t('vatIncl', p.vat)}, ${ship}</div>`;
 }
@@ -158,7 +178,7 @@ const crumbs = (...parts) => `<nav class="crumbs" aria-label="${t('crumbs')}"><a
 /* ---------- Seiten ---------- */
 let filter = 'alle';
 const V = {};
-const SCENE = { koerper: 'bedroom', raumheizung: 'office', raumklima: 'damp', brennstoffe: 'stove' };
+const SCENE = { koerper: 'bedroom', raumheizung: 'office', raumklima: 'damp', brennstoffe: 'stove', winterdienst: 'stove' };
 /* Fällt ein Stimmungsfoto aus (offline, blockiert), wieder die Zeichnung zeigen */
 const photoFail = img => { const w = img.parentNode; if (!w || w.classList.contains('nophoto')) return; w.classList.add('nophoto'); const svg = w.querySelector('svg'); if (svg) { svg.removeAttribute('aria-hidden'); svg.setAttribute('role', 'img'); } };
 const wirePhotos = root => root.querySelectorAll('.sphoto>img').forEach(img => { if (img.complete && !img.naturalWidth && img.currentSrc) photoFail(img); else img.addEventListener('error', () => photoFail(img), { once: true }); });
@@ -206,7 +226,7 @@ V.home = () => {
   <section class="picks"><div class="wrap"><div class="pickbar"><h2>${t('picksH')}</h2><div class="prail">${heroPicks.map(hp).join('')}</div></div></div></section>
   <section class="cats2"><div class="wrap">
     <div class="shead"><h2>${t('byCat')}</h2></div>
-    <div class="ctiles">${CATIDS.map((c, k) => { const cp = catPhoto(c); return `<a class="ctile c${k + 1}" href="#kategorie-${c}"><span class="ctext"><b>${catName(c)}</b><span>${nProd(AW.PRODUCTS.filter(p => p.cat === c).length)}</span><span class="go">${t('catAll')} ${ARROW}</span></span><span class="cimg">${cp ? stage(cp[0], cp[1], '') : AW.scene(SCENE[c], '')}</span></a>`; }).join('')}</div>
+    <div class="ctiles">${CATIDS.map((c, k) => { const cp = catPhoto(c); return `<a class="ctile c${k + 1}" href="#kategorie-${c}"><span class="ctext"><b>${catName(c)}</b><span>${nProd(AW.PRODUCTS.filter(p => p.cat === c).length)}</span><span class="go">${t('catAll')} ${ARROW}</span></span><span class="cimg">${cp ? stage(cp[0], cp[1], '') : ''}</span></a>`; }).join('')}</div>
   </div></section>
   <section class="deliv"><div class="wrap"><div class="shead"><h2>${t('delivH2')}</h2><a class="more2" href="#versand">${t('dvAll')} ${ARROW}</a></div>${delivCards()}</div></section>
   <section style="padding-top:0"><div class="wrap">${calcTeaser()}</div></section>
@@ -266,9 +286,9 @@ function infoBlock(slug) {
 const payNote = () => `<p class="note paynote"><span class="dic">${ico('bank')}</span><span><b>${t('payOnlyT')}</b><br>${t('payOnlyD')}</span></p>`;
 const delivBox = p => `<div class="dbox">
   <div><span class="dic">${ico('bank')}</span><span><b>${t('dvPay')}</b>${t('payOnlyS')}</span></div>
-  <div><span class="dic">${ico('box')}</span><span><b>${t('dvStdT')}</b>${t('free')}, ${t('dStd')}</span></div>
-  <div><span class="dic">${ico('clock')}</span><span><b>${t('dvExpT')}</b>${eur(AW.SHOP.versandExpress)}, ${t('dExp')}</span></div>
-  <div><span class="dic">${ico('truck')}</span><span><b>${t('dvWay')}</b>${p.pellets ? t('dvFreight') : t('dvParcel')}</span></div>
+  <div><span class="dic">${ico('box')}</span><span><b>${t('dvStdT')}</b>${t('free')}, ${t('dStd')}<span class="eta" title="${esc(t('etaNote'))}">${eta('standard')}</span></span></div>
+  <div><span class="dic">${ico('clock')}</span><span><b>${t('dvExpT')}</b>${eur(AW.SHOP.versandExpress)}, ${t('dExp')}<span class="eta" title="${esc(t('etaNote'))}">${eta('express')}</span></span></div>
+  <div><span class="dic">${ico('truck')}</span><span><b>${t('dvWay')}</b>${isFreight(p) ? t('dvFreight') : isDevice(p) ? t('dvParcel') : t('dvParcelBox')}</span></div>
   <div><span class="dic">${ico('back')}</span><span><b>${t('dvRet')}</b>${t('p1t')}, ${t('dvRetFreeS')}</span></div>
 </div>`;
 const ICK = '';
@@ -303,10 +323,10 @@ V.produkt = slug => {
   const choose = p.variants.length < 2 ? '' : p.variantLabel === 'Farbe'
     ? `<p style="margin:16px 0 0"><b>${t('colour')}:</b> ${esc(vLabel(p, v))} ${p.colorNamesPh ? P(t('phColors')) : ''}</p>
        <div class="swatches${p.variants.some(x => x.photos) ? ' photo' : ''}" role="radiogroup" aria-label="${t('colour')}">${p.variants.map(x => { const f = (x.photos || [])[0]; return `<button class="sw${f ? ' swp' : ''}${stockOf(p, x) <= 0 ? ' soldx' : ''}" role="radio" aria-checked="${x.id === v.id}" aria-label="${esc(vLabel(p, x))}${stockOf(p, x) <= 0 ? t('soldOutSuffix') : ''}" style="--c:${x.hex};${f ? '' : `background:${x.hex}`}" data-act="variant" data-slug="${slug}" data-v="${x.id}">${f ? `<img src="img/${p.slug}/${f}" alt="" loading="lazy"><i style="background:${x.hex}"></i>` : ''}</button>`; }).join('')}</div>`
-    : `<p style="margin:16px 0 0"><b>${varLabel(p)}:</b></p><div class="opts" role="radiogroup" aria-label="${varLabel(p)}">${p.variants.map(x => `<button class="opt" role="radio" aria-checked="${x.id === v.id}" data-act="variant" data-slug="${slug}" data-v="${x.id}">${vLabel(p, x)}<br><span class="small">${eur(x.price)}</span></button>`).join('')}</div>`;
+    : `<p style="margin:16px 0 0"><b>${varLabel(p)}:</b></p><div class="opts" role="radiogroup" aria-label="${varLabel(p)}">${p.variants.map(x => `<button class="opt" role="radio" aria-checked="${x.id === v.id}" data-act="variant" data-slug="${slug}" data-v="${x.id}"><b class="ol">${vLabel(p, x)}</b>${packText(p, x) ? `<span class="small op">${esc(packText(p, x))}</span>` : ''}<span class="opp">${eur(x.price)}</span>${x.kg ? `<span class="small opk">${perKg(x)}</span>` : ''}</button>`).join('')}</div>`;
   const nl = Object.values(p.ph || {}); const notes = nl.length && !API ? `<details class="ownernotes"><summary>${nl.length === 1 ? t('ownerNote1') : t('ownerNotes', nl.length)}</summary>${nl.map(n => `<p>${P(txt(n))}</p>`).join('')}</details>` : '';
   const SP = (AW.SPECS || {})[slug], miss = p.pellets ? t('phSupplier') : t('phSpec');
-  const specRows = SP ? [...(p.pellets ? [[t('weight'), kgLabel(v.kg)]] : p.model ? [[t('model'), esc(p.model)]] : []), ...SP.map(([k, val]) => [tx('spec_' + k, k), val == null ? P(miss) : esc(txt(val))])]
+  const specRows = SP ? [...(v.kg ? [[t('weight'), kgLabel(v.kg) + (packText(p, v) ? ` (${esc(packText(p, v))})` : '')]] : p.model ? [[t('model'), esc(p.model)]] : []), ...SP.map(([k, val]) => [tx('spec_' + k, k), val == null ? P(miss) : esc(txt(val))])]
     : p.pellets ? [[t('weight'), kgLabel(v.kg)], ...AW.SPEC_ROWS_PELLETS.map(r => [tx('spec_' + r, r), P(t('phSupplier'))])]
     : [[t('model'), esc(p.model)], ...AW.SPEC_ROWS.map(r => [tx('spec_' + r, r), P(t('phSpec'))])];
   return { title: pName(p), html: `<div class="wrap">
@@ -331,10 +351,11 @@ V.produkt = slug => {
             <tr><th>${t('address')}</th><td>${P(t('phAddr'))}</td></tr>
             <tr><th>${t('contactRow')}</th><td>${P(t('phMail'))}</td></tr>${nonEU}
             <tr><th>${t('prodId')}</th><td>${p.model ? t('model') + ' ' + esc(p.model) + ', ' : ''}${t('sku')} AW-${esc(slug)}-${esc(v.id)}, ${P(t('phEan'))}</td></tr>
-            <tr><th>${t('safety')}</th><td>${P(p.pellets ? t('phPelSafety') : t('phSafety'))}</td></tr>
+            <tr><th>${t('safety')}</th><td>${P(isDevice(p) ? t('phSafety') : t('phPelSafety'))}</td></tr>
           </table></details>
-          <details><summary>${t('delivH')}</summary><p>${p.pellets ? t('dPel') : t('dDev')} ${t('dMore')}</p>
-          ${p.pellets ? '' : `<p>${t('dWeee')}</p>`}</details>
+          <details><summary>${t('delivH')}</summary><p>${isFreight(p) ? t('dPel') : isDevice(p) ? t('dDev') : t('dParcel')} ${t('dMore')}</p>
+          <p class="small">${t('etaNote')}</p>
+          ${isDevice(p) ? `<p>${t('dWeee')}</p>` : ''}</details>
         </div>
       </div></div></div>
     ${st > 0 ? `<div class="buybar" aria-hidden="true"><div class="bbwrap"><span class="bbpic">${photosOf(p, v)[0] ? stage(p, photosOf(p, v)[0], '') : ''}</span><span class="bbtxt"><b>${esc(pName(p))}</b><span>${eur(v.price)}${v.kg ? ` · ${perKg(v)}` : ''}</span></span><button class="btn" tabindex="-1" data-act="add" data-slug="${slug}">${t('addCart')}</button></div></div>` : ''}` };
@@ -409,8 +430,8 @@ V.kasse = () => {
       ${u ? `<label class="check"><input type="checkbox" name="merken" id="k_merken"> ${t('saveAdr')}</label>` : ''}
     </fieldset>
     <fieldset><legend>${t('shipChoose')}</legend>
-      <label class="radio"><input type="radio" name="ship" value="standard" data-act="shipPick" ${T.method === 'standard' ? 'checked' : ''}> ${t('shipOptStd', t('dStd'))}</label>
-      <label class="radio"><input type="radio" name="ship" value="express" data-act="shipPick" ${T.method === 'express' ? 'checked' : ''}> ${t('shipOptExp', eur(AW.SHOP.versandExpress), t('dExp'))}</label>
+      <label class="radio"><input type="radio" name="ship" value="standard" data-act="shipPick" ${T.method === 'standard' ? 'checked' : ''}> ${t('shipOptStd', t('dStd'))} <span class="small eta">${eta('standard')}</span></label>
+      <label class="radio"><input type="radio" name="ship" value="express" data-act="shipPick" ${T.method === 'express' ? 'checked' : ''}> ${t('shipOptExp', eur(AW.SHOP.versandExpress), t('dExp'))} <span class="small eta">${eta('express')}</span></label>
       ${pel ? `<p class="small">${t('shipPelNote')}</p>` : ''}
     </fieldset>
     <fieldset><legend>${t('payment')}</legend>
@@ -710,7 +731,8 @@ const A = {
 
 async function loadOrders() { if (SV.loadingOrders) return; SV.loadingOrders = true; try { const r = await api('GET', '/account/orders'); SV.orders = r.body.orders || []; } finally { SV.loadingOrders = false; } if (curRoute() === 'konto') rerender(); }
 const LOCALP = Object.fromEntries(AW.PRODUCTS.map(p => [p.slug, p]));
-async function refreshCatalog() { const r = await api('GET', '/catalog'); if (r.status === 200) { AW.PRODUCTS = r.body.products.map(p => ({ cover: (LOCALP[p.slug] || {}).cover, ...p })); AW.SHOP.versandStandard = r.body.settings.versandStandard; AW.SHOP.versandExpress = r.body.settings.versandExpress; AW.SHOP.voucherPercent = r.body.settings.voucherPercent; AW.SHOP.voucherHours = r.body.settings.voucherHours; PAYS = r.body.settings.paymentMethods.map(m => [m, '']); reindex(); } }
+async function refreshCatalog() { const r = await api('GET', '/catalog'); if (r.status === 200) { AW.PRODUCTS = r.body.products.map(p => { const L = LOCALP[p.slug] || {}; const keep = o => Object.fromEntries(['cover', 'photoCap', 'freight', 'consumable', 'colorNamesPh', 'bags', 'bagKg', 'packWord', 'pack'].filter(k => o && o[k] !== undefined).map(k => [k, o[k]]));
+      return { ...keep(L), ...p, variants: p.variants.map(v => ({ ...keep((L.variants || []).find(x => x.id === v.id)), ...v })) }; }); AW.SHOP.versandStandard = r.body.settings.versandStandard; AW.SHOP.versandExpress = r.body.settings.versandExpress; AW.SHOP.voucherPercent = r.body.settings.voucherPercent; AW.SHOP.voucherHours = r.body.settings.voucherHours; PAYS = r.body.settings.paymentMethods.map(m => [m, '']); reindex(); } }
 const sErr = (f, r, ...a) => err(f, t(ERR[r.body.error] || 'eServer', ...a));
 /* Server-Varianten der Formulare */
 const SF = {

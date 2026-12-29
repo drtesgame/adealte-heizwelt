@@ -302,7 +302,7 @@ nav.cats a[aria-current]{background:var(--soft);color:var(--blue)}
 .ctiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
 .ctile{position:relative;display:flex;flex-direction:column;border-radius:20px;overflow:hidden;text-decoration:none;color:#111318;min-height:340px;transition:transform .2s,box-shadow .2s}
 .ctile:hover{transform:translateY(-4px);box-shadow:var(--sh)}
-.c1{background:#f7e2d8}.c2{background:#f1e5d2}.c3{background:#dfeaee}.c4{background:#e9e3d2}
+.c1{background:#f7e2d8}.c2{background:#f1e5d2}.c3{background:#dfeaee}.c4{background:#e9e3d2}.c5{background:#e3e9f1}
 .ctext{position:relative;z-index:2;padding:20px 20px 0;display:flex;flex-direction:column;gap:2px}
 .ctext b{font-size:21px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
 .ctext>span{font-size:14px;color:#4b505a}
@@ -661,3 +661,13 @@ h1[tabindex="-1"]:focus,main:focus{outline:none}
 .calclink svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 footer p a,.legal p a,.small a,.note a{text-decoration:underline;text-underline-offset:2px}
 @media(min-width:801px){.pdp>.gallery{position:sticky;top:96px}}
+
+/* v35: Mengenwahl mit Säcken und Kilopreis, voraussichtliches Lieferdatum, fünfte Kategorie */
+.opt{display:inline-flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;padding:8px 14px;text-align:left;line-height:1.25}
+.opt .ol{font-weight:700}.opt .op,.opt .opk{color:var(--mute)}.opt .opp{font-weight:600}
+.eta{display:block;margin-top:2px;font-size:12.5px;color:var(--green,#2f7a4b);font-weight:600}
+label .eta{display:inline;margin:0 0 0 4px}
+@media(min-width:1101px){.ctiles{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(min-width:961px) and (max-width:1100px){.ctiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* v35: fünf Kategorien im Menü: Konto und Warenkorb nur als Symbol (Name bleibt per aria-label) */
+@media(min-width:1241px){header .tools .icon .lbl{display:none}header .langsel select{min-width:44px}}

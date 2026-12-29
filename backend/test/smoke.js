@@ -37,7 +37,11 @@ process.env.BANK_IBAN = 'DE00 1234 TEST';
   await step('Health und Katalog', async () => {
     assert.equal((await A.get('/api/health')).body.db, 'ok');
     const c = (await A.get('/api/catalog')).body;
-    assert.equal(c.products.length, 12);
+    assert.equal(c.products.length, 16);
+    // v35: Steuersätze der neuen Artikel (Pellets, Briketts 7 %, Salz, Anzünder 19 %)
+    const vat = Object.fromEntries(c.products.map(p => [p.slug, p.vat]));
+    assert.deepEqual([vat['heizfuxx-pellets-blue'], vat['heizfuxx-ruf-blue-960'], vat['ks-auftausalz-25kg'], vat['flammingo-holzwolle-anzuender-5kg']], [7, 7, 19, 19]);
+    assert.deepEqual(c.products.find(p => p.slug === 'heizfuxx-pellets-blue').variants.map(v => v.price), [25990, 34900, 53090]);
     assert.equal(c.settings.versandStandard, 0); assert.equal(c.settings.versandExpress, 1000);
     assert.ok(c.products[0].variants[0].photos.length > 0);
   });

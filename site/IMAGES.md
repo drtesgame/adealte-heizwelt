@@ -139,3 +139,10 @@ Toujours sans photo : German Pellets, Excellent, Olimp et la palette générique
 - Aucun dessin n'est affiché sur le site (art.js n'est plus utilisé pour l'affichage).
 - Pictogrammes retirés : bandeau défilant, bande de services, cartes de livraison, encadrés paiement et infos produit, étapes « So funktioniert's », coches, crayon des cases jaunes, flèches « → » dans les textes. Restent seulement les icônes d'usage : compte, panier, langue, menu, flèches de navigation des photos, fermeture.
 - Mise à jour v32 : Dreo Atom 316 argent et blanc ont de vraies photos du fabricant, prises sur le site officiel de Dreo (www.dreo.com, boutique US, fichiers HSH006Silver et HSH006white, 800 px), fond blanc, sans badge. Vue entière + gros plan du haut pour chaque coloris. Ces photos montrent l'affichage en °F (version US) ; une légende le précise.
+
+
+## v35 (29.12.2026) – nouveaux articles sans photo
+- Heizfuxx Blue (granulés) et RUF Original Blue (briquettes) : photos officielles sur heizfuxx.com, site bloqué pour le téléchargement ici.
+- Flammingo (allume-feu) : photos officielles sur flammingo.eu, site bloqué pour le téléchargement ici.
+- K+S Auftausalz : pas de photo du sac sur kpluss.com ; photo à fournir par le propriétaire.
+- Aucune photo de Startfrost utilisée.

@@ -7,7 +7,8 @@ AW.CATS = [
   { id: 'koerper', name: 'Wärme am Körper', intro: 'Heizdecken, Wärmeunterbetten und Fußwärmer für warme Abende auf dem Sofa und vorgewärmte Betten.' },
   { id: 'raumheizung', name: 'Raumheizung', intro: 'Heizlüfter, Infrarotheizung und Ölradiator, wenn ein einzelner Raum schnell oder dauerhaft mehr Wärme braucht.' },
   { id: 'raumklima', name: 'Raumklima', intro: 'Luftentfeuchter gegen zu feuchte Raumluft in Keller, Bad oder Schlafzimmer.' },
-  { id: 'brennstoffe', name: 'Brennstoffe', intro: 'Holzpellets auf der Palette, Lieferung bis zur Bordsteinkante im Preis enthalten.' }
+  { id: 'brennstoffe', name: 'Brennstoffe', intro: 'Holzpellets auf der Palette, Lieferung bis zur Bordsteinkante im Preis enthalten.' },
+  { id: 'winterdienst', name: 'Winterdienst', intro: 'Streusalz gegen Glätte auf Gehweg, Einfahrt und Treppe.' }  // v35, 29.12.2026
 ];
 
 /* Hinweis für jede Geräte-Produktseite (GPSR, Verordnung (EU) 2023/988) */
@@ -641,4 +642,121 @@ AW.INFO = {
     L('FireStixx Premium Pellets bestehen laut Hersteller aus reinem Nadelholz ohne Rinde, haben 6 mm Durchmesser und sind nach ENplus A1 zertifiziert. FireStixx gibt einen Wassergehalt von ca. 6 bis 8 % und höchstens 0,5 % Asche an, beides besser als die Grenzwerte der Norm.', 'Selon le fabricant, les granulés FireStixx Premium sont en résineux pur sans écorce, ont 6 mm de diamètre et sont certifiés ENplus A1. FireStixx indique une humidité d\'env. 6 à 8 % et au plus 0,5 % de cendres, deux valeurs meilleures que les limites de la norme.', 'According to the maker, FireStixx Premium pellets are made from pure softwood without bark, are 6 mm in diameter and are ENplus A1 certified. FireStixx states a moisture content of approx. 6 to 8 % and at most 0.5 % ash, both better than the limits of the standard.', 'Según el fabricante, los pellets FireStixx Premium son de conífera pura sin corteza, tienen 6 mm de diámetro y la certificación ENplus A1. FireStixx indica una humedad de aprox. 6 a 8 % y como máximo 0,5 % de ceniza, ambos mejores que los límites de la norma.'),
     L('Wenig Feuchte heißt mehr Wärme pro Kilo, wenig Asche heißt seltener leeren. Die Säcke à 15 kg lassen sich gut tragen und trocken im Keller oder in der Garage lagern. Unser Lieferdienst bringt die Ware bis zur Bordsteinkante.', 'Peu d\'humidité, c\'est plus de chaleur par kilo ; peu de cendres, c\'est moins de vidages. Les sacs de 15 kg se portent facilement et se stockent au sec, à la cave ou au garage. Notre service de livraison apporte la marchandise jusqu\'au trottoir.', 'Low moisture means more heat per kilo, low ash means less emptying. The 15 kg bags are easy to carry and store dry in a cellar or garage. Our delivery service brings the goods to the kerb.', 'Poca humedad significa más calor por kilo y poca ceniza, vaciar menos a menudo. Los sacos de 15 kg se llevan con facilidad y se guardan en seco en el sótano o el garaje. Nuestro servicio de reparto deja la mercancía en el bordillo.')
   ];
+})();
+
+/* v35 (29.12.2026): Vier neue Artikel auf Wunsch des Inhabers, zu den Preisen von Startfrost (Endpreise inkl. MwSt., Stand 29.12.2026).
+   Texte in eigenen Worten nach den Herstellerseiten (heizfuxx.com, flammingo.eu, kpluss.com, Stand 29.12.2026); keine Texte, Fotos oder Bewertungen von Startfrost.
+   Steuersätze: Pellets und Holzbriketts 7 % (Anlage 2 Nr. 48 b UStG); Streusalz 19 % (nur Speisesalz ist ermäßigt, Nr. 39); Anzünder aus Holzwolle und Wachs 19 % (nicht in Anlage 2). */
+(function () {
+  const L = L4;
+  // Säcke je Palette für alle Pellets (Angaben des Inhabers, 25. und 28.12.2026): Anzeige „20 Säcke à 15 kg“ bei der Mengenwahl
+  const BAGS = { 'holzpellets-palette': { 300: 20, 990: 66, 1980: 132 }, 'hoyer-pellets-990': { 495: 33, 990: 66 }, 'excellent-pellets-1050': { 525: 35, 1050: 70 }, 'olimp-premium-975': { 495: 33, 975: 65 }, 'german-pellets-premium-975': { 495: 33, 975: 65 } };
+  AW.PRODUCTS.forEach(p => { const b = BAGS[p.slug]; if (b) p.variants.forEach(v => { if (b[v.kg]) { v.bags = b[v.kg]; v.bagKg = 15; } }); });
+
+  const SHIP_PH = ['Versandkosten für dieses Paket noch festlegen (bisher wie alle Artikel: Standardversand kostenlos, Express 10 €)', 'frais de port de ce colis à fixer (pour l\'instant comme tous les articles : standard gratuit, express 10 €)', 'shipping cost for this parcel still to be set (for now like all items: free standard, €10 express)', 'gastos de envío de este paquete por fijar (de momento como todos: estándar gratis, exprés 10 €)'];
+  const PRICE_PH = ['Preis wie bei Startfrost, Wahl des Inhabers vom 29.12.2026', 'prix identique à Startfrost, choix du propriétaire du 29.12.2026', 'same price as Startfrost, owner\'s choice of 29.12.2026', 'mismo precio que Startfrost, elección del propietario del 29.12.2026'];
+  const PHOTO_PH = site => [`Herstellerfotos von ${site} vorhanden, aber diese Seite ist für den Bild-Download noch nicht freigegeben`, `photos du fabricant disponibles sur ${site}, mais ce site n'est pas encore autorisé pour le téléchargement`, `maker photos exist on ${site}, but that site is not yet allowed for downloading`, `fotos del fabricante en ${site}, pero ese sitio aún no está autorizado para descargar`];
+
+  AW.PRODUCTS.push(
+    {
+      slug: 'heizfuxx-pellets-blue', name: ['Heizfuxx Holzpellets Blue', 'Granulés Heizfuxx Blue', 'Heizfuxx Blue wood pellets', 'Pellets Heizfuxx Blue'], type: 'pallet', cat: 'brennstoffe', kind: 'Holzpellets, Sackware',
+      brand: 'Heizfuxx', vat: 7, pellets: true, from: true,
+      ph: { price: PRICE_PH, photo: PHOTO_PH('heizfuxx.com') },
+      desc: ['Holzpellets aus Nadelholz der Marke Heizfuxx, zertifiziert nach ENplus A1, in Säcken à 15 kg auf der Palette bis zur Bordsteinkante geliefert.', 'Granulés de bois résineux de la marque Heizfuxx, certifiés ENplus A1, en sacs de 15 kg sur palette, livrés jusqu\'au trottoir.', 'Softwood pellets from the Heizfuxx brand, certified to ENplus A1, in 15 kg bags on a pallet, delivered to the kerb.', 'Pellets de madera de conífera de la marca Heizfuxx, certificados ENplus A1, en sacos de 15 kg sobre palé, entregados hasta el bordillo.'],
+      variantLabel: 'Menge',
+      variants: [
+        { id: '300', label: '300 kg', kg: 300, bags: 20, bagKg: 15, price: 25990 },
+        { id: '495', label: '495 kg', kg: 495, bags: 33, bagKg: 15, price: 34900 },
+        { id: '975', label: '975 kg', kg: 975, bags: 65, bagKg: 15, price: 53090 }
+      ]
+    },
+    {
+      slug: 'heizfuxx-ruf-blue-960', name: ['Heizfuxx Holzbriketts RUF Original Blue', 'Briquettes Heizfuxx RUF Original Blue', 'Heizfuxx RUF Original Blue wood briquettes', 'Briquetas Heizfuxx RUF Original Blue'], type: 'pallet', cat: 'brennstoffe', kind: 'Holzbriketts',
+      brand: 'Heizfuxx', vat: 7, freight: true, consumable: true,
+      ph: { price: PRICE_PH, photo: PHOTO_PH('heizfuxx.com') },
+      desc: ['Eckige Holzbriketts in RUF-Form aus reinem Weichholz, für Kaminöfen und andere Feuerstätten. Eine Palette mit 96 Paketen à 10 kg, geliefert bis zur Bordsteinkante.', 'Briquettes de bois rectangulaires (forme RUF) en résineux pur, pour poêles à bois et autres foyers. Une palette de 96 paquets de 10 kg, livrée jusqu\'au trottoir.', 'Rectangular RUF-shaped briquettes made of pure softwood, for wood stoves and other fireplaces. One pallet of 96 packs of 10 kg, delivered to the kerb.', 'Briquetas rectangulares tipo RUF de madera blanda pura, para estufas de leña y otros hogares. Un palé de 96 paquetes de 10 kg, entregado hasta el bordillo.'],
+      variantLabel: 'Menge',
+      variants: [{ id: '960', label: '960 kg', kg: 960, bags: 96, bagKg: 10, packWord: 'Pakete', price: 57990 }]
+    },
+    {
+      slug: 'flammingo-holzwolle-anzuender-5kg', name: ['Flammingo Anzünder aus Holzwolle', 'Allume-feu Flammingo en laine de bois', 'Flammingo wood wool firelighters', 'Pastillas Flammingo de lana de madera'], type: 'box', cat: 'brennstoffe', kind: 'Kaminanzünder',
+      brand: 'Flammingo', vat: 19, consumable: true,
+      ph: { price: PRICE_PH, photo: PHOTO_PH('flammingo.eu'), ship: SHIP_PH, vat: ['19 % gewählt: Anzünder aus Holzwolle und Wachs stehen nicht in Anlage 2 UStG. Manche Händler berechnen 7 %; bitte mit dem Steuerberater bestätigen', '19 % retenu : les allume-feu en laine de bois et cire ne figurent pas à l\'annexe 2 de l\'UStG. Certains vendeurs appliquent 7 % ; à confirmer avec le comptable', '19 % chosen: wood wool and wax firelighters are not in Annex 2 of the UStG. Some sellers charge 7 %; please confirm with the tax adviser', '19 % elegido: las pastillas de lana de madera y cera no están en el anexo 2 de la UStG. Algunos vendedores aplican el 7 %; confirmar con el asesor fiscal'] },
+      desc: ['Anzünder aus Holzwolle und pflanzlichem Wachs für Kamin, Kaminofen, Grill und Feuerschale. Ein Anzünder reicht, um ein Feuer zu entfachen. Karton mit 5 kg, rund 400 Stück.', 'Allume-feu en laine de bois et cire végétale pour cheminée, poêle, barbecue et brasero. Un seul suffit pour allumer un feu. Carton de 5 kg, environ 400 pièces.', 'Firelighters made of wood wool and plant wax for fireplaces, stoves, barbecues and fire bowls. One is enough to start a fire. 5 kg box, about 400 pieces.', 'Pastillas de lana de madera y cera vegetal para chimenea, estufa, barbacoa y brasero. Basta una para encender el fuego. Caja de 5 kg, unas 400 unidades.'],
+      variantLabel: 'Menge',
+      variants: [{ id: '5', label: '5 kg', kg: 5, pack: ['Karton, ca. 400 Stück', 'carton, env. 400 pièces', 'box, approx. 400 pieces', 'caja, aprox. 400 unidades'], price: 2999 }]
+    },
+    {
+      slug: 'ks-auftausalz-25kg', name: ['K+S Auftausalz', 'Sel de déneigement K+S', 'K+S de-icing salt', 'Sal de deshielo K+S'], type: 'bag', cat: 'winterdienst', kind: 'Streusalz',
+      brand: 'K+S', vat: 19, consumable: true,
+      ph: { price: PRICE_PH, ship: SHIP_PH, photo: ['Foto fehlt: K+S zeigt auf seiner Seite kein Produktfoto. Bitte ein eigenes Foto des Sacks schicken', 'photo manquante : K+S ne montre aucune photo du produit sur son site. Merci d\'envoyer une photo du sac', 'photo missing: K+S shows no product photo on its site. Please send a photo of the bag', 'falta la foto: K+S no muestra foto del producto en su web. Enviar una foto del saco'] },
+      desc: ['Auftausalz aus deutschem Steinsalz gegen Glätte auf Gehweg, Einfahrt und Treppe. Feine Kristalle tauen sofort, gröbere wirken länger. Sack mit 25 kg.', 'Sel de déneigement en sel gemme allemand contre le verglas sur le trottoir, l\'allée et les escaliers. Les cristaux fins agissent tout de suite, les plus gros plus longtemps. Sac de 25 kg.', 'De-icing salt made from German rock salt against ice on pavements, driveways and steps. Fine crystals thaw at once, coarser ones work longer. 25 kg bag.', 'Sal de deshielo de sal gema alemana contra el hielo en aceras, entradas y escaleras. Los cristales finos actúan al instante, los gruesos durante más tiempo. Saco de 25 kg.'],
+      variantLabel: 'Menge',
+      variants: [{ id: '25', label: '25 kg', kg: 25, pack: ['Sack', 'sac', 'bag', 'saco'], price: 1624 }]
+    }
+  );
+
+  AW.HL['heizfuxx-pellets-blue'] = [['Nadelholz, ENplus A1, Säcke à 15 kg', 'Résineux, ENplus A1, sacs de 15 kg', 'Softwood, ENplus A1, 15 kg bags', 'Conífera, ENplus A1, sacos de 15 kg'], ...PEL_HL];
+  AW.HL['heizfuxx-ruf-blue-960'] = [['Reines Weichholz, eckige RUF-Form', 'Résineux pur, forme RUF rectangulaire', 'Pure softwood, rectangular RUF shape', 'Madera blanda pura, forma RUF rectangular'], ['96 Pakete à 10 kg auf der Palette', '96 paquets de 10 kg sur palette', '96 packs of 10 kg on a pallet', '96 paquetes de 10 kg en palé'], ['Lieferung bis zur Bordsteinkante inklusive', 'Livraison jusqu\'au trottoir incluse', 'Delivery to the kerb included', 'Entrega hasta el bordillo incluida']];
+  AW.HL['flammingo-holzwolle-anzuender-5kg'] = [['Holzwolle und pflanzliches Wachs', 'Laine de bois et cire végétale', 'Wood wool and plant wax', 'Lana de madera y cera vegetal'], ['8 bis 10 Minuten Brenndauer je Anzünder', '8 à 10 minutes de combustion par pièce', '8 to 10 minutes burning time each', '8 a 10 minutos de combustión cada una'], ['Rund 400 Stück im Karton', 'Environ 400 pièces par carton', 'About 400 pieces per box', 'Unas 400 unidades por caja']];
+  AW.HL['ks-auftausalz-25kg'] = [['Steinsalz aus drei deutschen Bergwerken', 'Sel gemme de trois mines allemandes', 'Rock salt from three German mines', 'Sal gema de tres minas alemanas'], ['Entspricht DIN EN 16811-1', 'Conforme à la norme DIN EN 16811-1', 'Meets DIN EN 16811-1', 'Cumple la norma DIN EN 16811-1'], ['Sack mit 25 kg', 'Sac de 25 kg', '25 kg bag', 'Saco de 25 kg']];
+
+  const pelBase = AW.SPECS['olimp-premium-975'].filter(r => !['Durchmesser', 'Sackgröße und Anzahl Säcke', 'Holzart', 'Heizwert', 'Zertifizierung', 'Lieferant', 'Energiegehalt der Palette', 'Aschegehalt', 'Feinanteil'].includes(r[0]));
+  AW.SPECS['heizfuxx-pellets-blue'] = [
+    ['Durchmesser', null],
+    ['Sackgröße und Anzahl Säcke', L('Säcke à 15 kg: 300 kg = 20 Säcke, 495 kg = 33 Säcke, 975 kg = 65 Säcke', 'sacs de 15 kg : 300 kg = 20 sacs, 495 kg = 33 sacs, 975 kg = 65 sacs', '15 kg bags: 300 kg = 20 bags, 495 kg = 33 bags, 975 kg = 65 bags', 'sacos de 15 kg: 300 kg = 20 sacos, 495 kg = 33 sacos, 975 kg = 65 sacos')],
+    ['Holzart', L('Weichholz (Nadelholz) laut Heizfuxx', 'résineux selon Heizfuxx', 'softwood according to Heizfuxx', 'madera blanda según Heizfuxx')],
+    ['Heizwert', L('≥ 4,6 kWh/kg laut Heizfuxx', '≥ 4,6 kWh/kg selon Heizfuxx', '≥ 4.6 kWh/kg according to Heizfuxx', '≥ 4,6 kWh/kg según Heizfuxx')],
+    ['Aschegehalt', L('≤ 0,70 % laut Heizfuxx', '≤ 0,70 % selon Heizfuxx', '≤ 0.70 % according to Heizfuxx', '≤ 0,70 % según Heizfuxx')],
+    ['Feinanteil', L('≤ 0,5 % laut Heizfuxx', '≤ 0,5 % selon Heizfuxx', '≤ 0.5 % according to Heizfuxx', '≤ 0,5 % según Heizfuxx')],
+    ...pelBase,
+    ['Energiegehalt der Palette', L('mindestens ca. 4.485 kWh bei 975 kg (65 Säcke), entspricht etwa 449 Litern Heizöl', 'au moins env. 4 485 kWh pour 975 kg (65 sacs), soit environ 449 litres de fioul', 'at least approx. 4,485 kWh for 975 kg (65 bags), about 449 litres of heating oil', 'al menos aprox. 4.485 kWh con 975 kg (65 sacos), unos 449 litros de gasóleo')],
+    ['Zertifizierung', L('ENplus A1 laut Heizfuxx', 'ENplus A1 selon Heizfuxx', 'ENplus A1 according to Heizfuxx', 'ENplus A1 según Heizfuxx')],
+    ['Lieferant', null]
+  ];
+  AW.SPECS['heizfuxx-ruf-blue-960'] = [
+    ['Material', L('reines Weichholz ohne chemische Zusätze laut Heizfuxx', 'résineux pur sans additifs chimiques selon Heizfuxx', 'pure softwood without chemical additives according to Heizfuxx', 'madera blanda pura sin aditivos químicos según Heizfuxx')],
+    ['Form und Maße', L('RUF-Brikett, ca. 15 × 7 × 10 cm laut Heizfuxx', 'briquette RUF, env. 15 × 7 × 10 cm selon Heizfuxx', 'RUF briquette, approx. 15 × 7 × 10 cm according to Heizfuxx', 'briqueta RUF, aprox. 15 × 7 × 10 cm según Heizfuxx')],
+    ['Packung', L('Pakete à 10 kg, 96 Pakete je Palette (960 kg)', 'paquets de 10 kg, 96 paquets par palette (960 kg)', '10 kg packs, 96 packs per pallet (960 kg)', 'paquetes de 10 kg, 96 por palé (960 kg)')],
+    ['Aschegehalt', L('≤ 1 % laut Heizfuxx', '≤ 1 % selon Heizfuxx', '≤ 1 % according to Heizfuxx', '≤ 1 % según Heizfuxx')],
+    ['Rohdichte', L('≥ 1 g/cm³ laut Heizfuxx', '≥ 1 g/cm³ selon Heizfuxx', '≥ 1 g/cm³ according to Heizfuxx', '≥ 1 g/cm³ según Heizfuxx')],
+    ['Prüfung', L('laborgeprüft nach DIN EN ISO 17225-3 laut Heizfuxx', 'testé en laboratoire selon DIN EN ISO 17225-3 d\'après Heizfuxx', 'lab-tested to DIN EN ISO 17225-3 according to Heizfuxx', 'probado en laboratorio según DIN EN ISO 17225-3 según Heizfuxx')],
+    ['Heizwert', null],
+    ['Einsatz', L('alle Feuerstätten, die Holzbriketts zulassen, besonders Kaminöfen', 'tous les foyers qui acceptent les briquettes, surtout les poêles', 'any fireplace that allows briquettes, especially wood stoves', 'cualquier hogar que admita briquetas, sobre todo estufas')],
+    ['Lagerung', L('trocken lagern, mit Abstand zur Feuerstätte', 'stocker au sec, à distance du foyer', 'store dry, away from the fireplace', 'guardar en seco, lejos del hogar')]
+  ];
+  AW.SPECS['flammingo-holzwolle-anzuender-5kg'] = [
+    ['Material', L('Holzwolle und pflanzliches Wachs, ohne Duft- und Farbstoffe, Holz aus Europa (laut Flammingo)', 'laine de bois et cire végétale, sans parfum ni colorant, bois d\'Europe (selon Flammingo)', 'wood wool and plant wax, no fragrance or dye, wood from Europe (according to Flammingo)', 'lana de madera y cera vegetal, sin perfume ni colorante, madera de Europa (según Flammingo)')],
+    ['Inhalt', L('5 kg, ca. 400 Anzünder, im Karton mit Frischebeutel', '5 kg, env. 400 allume-feu, en carton avec sachet fraîcheur', '5 kg, approx. 400 firelighters, in a box with a resealable bag', '5 kg, aprox. 400 pastillas, en caja con bolsa de frescura')],
+    ['Brenndauer', L('8 bis 10 Minuten je Anzünder (laut Flammingo)', '8 à 10 minutes par pièce (selon Flammingo)', '8 to 10 minutes each (according to Flammingo)', '8 a 10 minutos cada una (según Flammingo)')],
+    ['Größe', L('ca. 8 cm lang, 2 bis 3 cm Durchmesser', 'env. 8 cm de long, 2 à 3 cm de diamètre', 'approx. 8 cm long, 2 to 3 cm across', 'aprox. 8 cm de largo, 2 a 3 cm de diámetro')],
+    ['Einsatz', L('Kamin, Kachelofen, Grill, Pizzaofen, Feuerschale', 'cheminée, poêle en faïence, barbecue, four à pizza, brasero', 'fireplace, tiled stove, barbecue, pizza oven, fire bowl', 'chimenea, estufa de azulejos, barbacoa, horno de pizza, brasero')],
+    ['Haltbarkeit', L('unbegrenzt haltbar, nicht selbstentzündend (laut Flammingo)', 'se conserve sans limite, non auto-inflammable (selon Flammingo)', 'keeps indefinitely, not self-igniting (according to Flammingo)', 'se conserva sin límite, no autoinflamable (según Flammingo)')]
+  ];
+  AW.SPECS['ks-auftausalz-25kg'] = [
+    ['Material', L('Steinsalz mit hohem Natriumchlorid-Gehalt aus drei deutschen Bergwerken (laut K+S)', 'sel gemme à forte teneur en chlorure de sodium, de trois mines allemandes (selon K+S)', 'rock salt with a high sodium chloride content from three German mines (according to K+S)', 'sal gema con alto contenido de cloruro sódico, de tres minas alemanas (según K+S)')],
+    ['Körnung', L('Mischung aus feinen und groben Kristallen: sofortige und lang anhaltende Tauwirkung', 'mélange de cristaux fins et gros : action immédiate et durable', 'mix of fine and coarse crystals: immediate and long-lasting thawing', 'mezcla de cristales finos y gruesos: efecto inmediato y duradero')],
+    ['Norm', 'DIN EN 16811-1'],
+    ['Lagerung', L('mit Antibackmittel, bleibt lange rieselfähig; trocken im geschlossenen Sack lagern', 'avec antiagglomérant, reste fluide longtemps ; stocker au sec dans le sac fermé', 'with anti-caking agent, stays free-flowing; store dry in the closed bag', 'con antiaglomerante, se mantiene suelta; guardar en seco en el saco cerrado')],
+    ['Verpackung', L('Sack aus PE-Folie, 25 kg', 'sac en film PE, 25 kg', 'PE film bag, 25 kg', 'saco de film PE, 25 kg')],
+    ['Hinweis', L('nicht als Speisesalz verwenden; Abstand zu Rasen, Beeten und Bäumen halten', 'ne pas utiliser comme sel de table ; tenir à distance des pelouses, massifs et arbres', 'not for use as table salt; keep away from lawns, beds and trees', 'no usar como sal de mesa; mantener lejos de césped, parterres y árboles')]
+  ];
+
+  AW.LONG['heizfuxx-pellets-blue'] = [
+    L('Heizfuxx Blue sind Pellets aus Weichholz und nach ENplus A1 zertifiziert. Heizfuxx gibt einen Heizwert von mindestens 4,6 kWh/kg, höchstens 0,70 % Asche und höchstens 0,5 % Feinanteil an. Weichholzpellets brennen schnell an und eignen sich gut zum zügigen Aufheizen.', 'Les granulés Heizfuxx Blue sont en résineux et certifiés ENplus A1. Heizfuxx indique un pouvoir calorifique d\'au moins 4,6 kWh/kg, au plus 0,70 % de cendres et au plus 0,5 % de fines. Les granulés de résineux s\'allument vite et chauffent rapidement.', 'Heizfuxx Blue pellets are made of softwood and certified to ENplus A1. Heizfuxx states a calorific value of at least 4.6 kWh/kg, at most 0.70 % ash and at most 0.5 % fines. Softwood pellets light quickly and heat up fast.', 'Los pellets Heizfuxx Blue son de madera blanda y tienen certificación ENplus A1. Heizfuxx indica un poder calorífico de al menos 4,6 kWh/kg, como máximo 0,70 % de ceniza y 0,5 % de finos. Los pellets de conífera prenden rápido y calientan enseguida.'),
+    L('Du wählst 300 kg (20 Säcke), eine halbe Palette mit 495 kg (33 Säcke) oder eine ganze Palette mit 975 kg (65 Säcke). Je größer die Menge, desto günstiger das Kilo. Unser Lieferdienst bringt die Palette bis zur Bordsteinkante.', 'Vous choisissez 300 kg (20 sacs), une demi-palette de 495 kg (33 sacs) ou une palette entière de 975 kg (65 sacs). Plus la quantité est grande, moins le kilo coûte cher. Notre service livre la palette jusqu\'au trottoir.', 'Choose 300 kg (20 bags), a half pallet of 495 kg (33 bags) or a full pallet of 975 kg (65 bags). The bigger the amount, the lower the price per kilo. Our delivery service brings the pallet to the kerb.', 'Eliges 300 kg (20 sacos), medio palé de 495 kg (33 sacos) o un palé entero de 975 kg (65 sacos). Cuanto mayor la cantidad, más barato el kilo. Nuestro reparto lleva el palé hasta el bordillo.')
+  ];
+  AW.LONG['heizfuxx-ruf-blue-960'] = [
+    L('Die RUF Original Blue von Heizfuxx sind Holzbriketts aus reinem Weichholz, unter hohem Druck in die typische eckige RUF-Form gepresst. Sie fangen schnell Feuer und lassen sich platzsparend stapeln. Heizfuxx gibt höchstens 1 % Asche an.', 'Les RUF Original Blue de Heizfuxx sont des briquettes en résineux pur, pressées sous haute pression dans la forme rectangulaire RUF. Elles prennent feu vite et s\'empilent facilement. Heizfuxx indique au plus 1 % de cendres.', 'Heizfuxx RUF Original Blue are briquettes made of pure softwood, pressed under high pressure into the typical rectangular RUF shape. They catch fire quickly and stack neatly. Heizfuxx states at most 1 % ash.', 'Las RUF Original Blue de Heizfuxx son briquetas de madera blanda pura, prensadas a alta presión en la típica forma rectangular RUF. Prenden rápido y se apilan bien. Heizfuxx indica como máximo un 1 % de ceniza.'),
+    L('Holzbriketts dehnen sich beim Abbrand aus: den Brennraum nur bis zur Hälfte füllen und nur geeignete Anzünder verwenden.', 'Les briquettes gonflent en brûlant : ne remplir le foyer qu\'à moitié et n\'utiliser que des allume-feu adaptés.', 'Briquettes expand as they burn: fill the firebox only halfway and use only suitable firelighters.', 'Las briquetas se expanden al arder: llenar el hogar solo hasta la mitad y usar solo encendedores adecuados.')
+  ];
+  AW.LONG['flammingo-holzwolle-anzuender-5kg'] = [
+    L('Die Anzünder von Flammingo bestehen aus Holzwolle und pflanzlichem Wachs, ohne zugesetzte Duft- und Farbstoffe. Sie brennen laut Hersteller geruchlos und fast ohne Rückstände, je 8 bis 10 Minuten lang. Ein Stück reicht meist, um Holz, Briketts oder Kohle anzuzünden.', 'Les allume-feu Flammingo sont en laine de bois et cire végétale, sans parfum ni colorant ajouté. Selon le fabricant, ils brûlent sans odeur et presque sans résidu, 8 à 10 minutes chacun. Une pièce suffit en général pour allumer bois, briquettes ou charbon.', 'Flammingo firelighters are made of wood wool and plant wax, with no added fragrance or dye. According to the maker they burn without smell and almost without residue, for 8 to 10 minutes each. One piece is usually enough to light wood, briquettes or charcoal.', 'Las pastillas Flammingo son de lana de madera y cera vegetal, sin perfume ni colorante añadido. Según el fabricante arden sin olor y casi sin residuos, de 8 a 10 minutos cada una. Una suele bastar para encender leña, briquetas o carbón.')
+  ];
+  AW.LONG['ks-auftausalz-25kg'] = [
+    L('Das Auftausalz von K+S ist Steinsalz aus drei deutschen Bergwerken. Die feinen Kristalle tauen sofort, die gröberen wirken auch bei dickeren Eis- und Schneeschichten länger. Ein Antibackmittel hält das Salz rieselfähig, auch über längere Lagerzeit.', 'Le sel de déneigement K+S est un sel gemme issu de trois mines allemandes. Les cristaux fins agissent tout de suite, les plus gros plus longtemps, même sur une couche épaisse de glace ou de neige. Un antiagglomérant le garde fluide, même stocké longtemps.', 'K+S de-icing salt is rock salt from three German mines. The fine crystals thaw at once, the coarser ones keep working on thicker layers of ice and snow. An anti-caking agent keeps it free-flowing, even after long storage.', 'La sal de deshielo K+S es sal gema de tres minas alemanas. Los cristales finos actúan al instante y los gruesos siguen actuando en capas gruesas de hielo y nieve. Un antiaglomerante la mantiene suelta, incluso tras mucho tiempo almacenada.'),
+    L('Erst Schnee räumen, dann sparsam streuen. Prüfe vorher, ob deine Gemeinde Streusalz auf Gehwegen erlaubt.', 'Déblayez d\'abord la neige, puis salez avec modération. Vérifiez avant si votre commune autorise le sel sur les trottoirs.', 'Clear the snow first, then spread sparingly. Check beforehand whether your town allows salt on pavements.', 'Primero quita la nieve y luego echa la sal con moderación. Comprueba antes si tu municipio permite la sal en las aceras.')
+  ];
+
+  AW.INFO['heizfuxx-pellets-blue'] = { use: PEL_USE, box: PEL_BOX, energy: PEL_KWH(975, '4.485'), care: PEL_CARE, safe: PEL_SAFE };
 })();
