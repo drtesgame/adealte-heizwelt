@@ -146,3 +146,4 @@ Toujours sans photo : German Pellets, Excellent, Olimp et la palette générique
 - Flammingo (allume-feu) : photos officielles sur flammingo.eu, site bloqué pour le téléchargement ici.
 - K+S Auftausalz : pas de photo du sac sur kpluss.com ; photo à fournir par le propriétaire.
 - Aucune photo de Startfrost utilisée.
+- Mise à jour 29.12.2026 23:30 : le propriétaire a envoyé les 4 photos. Fichiers img/heizfuxx-pellets-blue/palette.webp, img/heizfuxx-ruf-blue-960/palette.webp, img/flammingo-holzwolle-anzuender-5kg/karton.webp, img/ks-auftausalz-25kg/sack.webp. Fond blanc, aucun agrandissement. Le sac de sel ne porte pas le logo K+S visible ; la photo du carton Flammingo montre aussi un tube « Dynamit » qui n'est peut-être pas inclus.

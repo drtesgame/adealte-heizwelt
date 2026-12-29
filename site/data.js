@@ -647,6 +647,7 @@ AW.INFO = {
 /* v35 (29.12.2026): Vier neue Artikel auf Wunsch des Inhabers, zu den Preisen von Startfrost (Endpreise inkl. MwSt., Stand 29.12.2026).
    Texte in eigenen Worten nach den Herstellerseiten (heizfuxx.com, flammingo.eu, kpluss.com, Stand 29.12.2026); keine Texte, Fotos oder Bewertungen von Startfrost.
    Versand für Salz und Anzünder: gleiche Bedingungen wie alle Artikel (Entscheidung des Inhabers vom 29.12.2026).
+   Fotos: vom Inhaber am 29.12.2026 geschickt (Herstellerfotos), auf weißen Hintergrund gebracht.
    Steuersätze: Pellets und Holzbriketts 7 % (Anlage 2 Nr. 48 b UStG); Streusalz 19 % (nur Speisesalz ist ermäßigt, Nr. 39); Anzünder aus Holzwolle und Wachs 19 % (nicht in Anlage 2). */
 (function () {
   const L = L4;
@@ -655,44 +656,43 @@ AW.INFO = {
   AW.PRODUCTS.forEach(p => { const b = BAGS[p.slug]; if (b) p.variants.forEach(v => { if (b[v.kg]) { v.bags = b[v.kg]; v.bagKg = 15; } }); });
 
   const PRICE_PH = ['Preis wie bei Startfrost, Wahl des Inhabers vom 29.12.2026', 'prix identique à Startfrost, choix du propriétaire du 29.12.2026', 'same price as Startfrost, owner\'s choice of 29.12.2026', 'mismo precio que Startfrost, elección del propietario del 29.12.2026'];
-  const PHOTO_PH = site => [`Herstellerfotos von ${site} vorhanden, aber diese Seite ist für den Bild-Download noch nicht freigegeben`, `photos du fabricant disponibles sur ${site}, mais ce site n'est pas encore autorisé pour le téléchargement`, `maker photos exist on ${site}, but that site is not yet allowed for downloading`, `fotos del fabricante en ${site}, pero ese sitio aún no está autorizado para descargar`];
 
   AW.PRODUCTS.push(
     {
       slug: 'heizfuxx-pellets-blue', name: ['Heizfuxx Holzpellets Blue', 'Granulés Heizfuxx Blue', 'Heizfuxx Blue wood pellets', 'Pellets Heizfuxx Blue'], type: 'pallet', cat: 'brennstoffe', kind: 'Holzpellets, Sackware',
       brand: 'Heizfuxx', vat: 7, pellets: true, from: true,
-      ph: { price: PRICE_PH, photo: PHOTO_PH('heizfuxx.com') },
+      ph: { price: PRICE_PH },
       desc: ['Holzpellets aus Nadelholz der Marke Heizfuxx, zertifiziert nach ENplus A1, in Säcken à 15 kg auf der Palette bis zur Bordsteinkante geliefert.', 'Granulés de bois résineux de la marque Heizfuxx, certifiés ENplus A1, en sacs de 15 kg sur palette, livrés jusqu\'au trottoir.', 'Softwood pellets from the Heizfuxx brand, certified to ENplus A1, in 15 kg bags on a pallet, delivered to the kerb.', 'Pellets de madera de conífera de la marca Heizfuxx, certificados ENplus A1, en sacos de 15 kg sobre palé, entregados hasta el bordillo.'],
       variantLabel: 'Menge',
       variants: [
-        { id: '300', label: '300 kg', kg: 300, bags: 20, bagKg: 15, price: 25990 },
-        { id: '495', label: '495 kg', kg: 495, bags: 33, bagKg: 15, price: 34900 },
-        { id: '975', label: '975 kg', kg: 975, bags: 65, bagKg: 15, price: 53090 }
+        { id: '300', label: '300 kg', kg: 300, bags: 20, bagKg: 15, price: 25990, photos: ['palette.webp'] },
+        { id: '495', label: '495 kg', kg: 495, bags: 33, bagKg: 15, price: 34900, photos: ['palette.webp'] },
+        { id: '975', label: '975 kg', kg: 975, bags: 65, bagKg: 15, price: 53090, photos: ['palette.webp'] }
       ]
     },
     {
       slug: 'heizfuxx-ruf-blue-960', name: ['Heizfuxx Holzbriketts RUF Original Blue', 'Briquettes Heizfuxx RUF Original Blue', 'Heizfuxx RUF Original Blue wood briquettes', 'Briquetas Heizfuxx RUF Original Blue'], type: 'pallet', cat: 'brennstoffe', kind: 'Holzbriketts',
       brand: 'Heizfuxx', vat: 7, freight: true, consumable: true,
-      ph: { price: PRICE_PH, photo: PHOTO_PH('heizfuxx.com') },
+      ph: { price: PRICE_PH },
       desc: ['Eckige Holzbriketts in RUF-Form aus reinem Weichholz, für Kaminöfen und andere Feuerstätten. Eine Palette mit 96 Paketen à 10 kg, geliefert bis zur Bordsteinkante.', 'Briquettes de bois rectangulaires (forme RUF) en résineux pur, pour poêles à bois et autres foyers. Une palette de 96 paquets de 10 kg, livrée jusqu\'au trottoir.', 'Rectangular RUF-shaped briquettes made of pure softwood, for wood stoves and other fireplaces. One pallet of 96 packs of 10 kg, delivered to the kerb.', 'Briquetas rectangulares tipo RUF de madera blanda pura, para estufas de leña y otros hogares. Un palé de 96 paquetes de 10 kg, entregado hasta el bordillo.'],
       variantLabel: 'Menge',
-      variants: [{ id: '960', label: '960 kg', kg: 960, bags: 96, bagKg: 10, packWord: 'Pakete', price: 57990 }]
+      variants: [{ id: '960', label: '960 kg', kg: 960, bags: 96, bagKg: 10, packWord: 'Pakete', price: 57990, photos: ['palette.webp'] }]
     },
     {
       slug: 'flammingo-holzwolle-anzuender-5kg', name: ['Flammingo Anzünder aus Holzwolle', 'Allume-feu Flammingo en laine de bois', 'Flammingo wood wool firelighters', 'Pastillas Flammingo de lana de madera'], type: 'box', cat: 'brennstoffe', kind: 'Kaminanzünder',
       brand: 'Flammingo', vat: 19, consumable: true,
-      ph: { price: PRICE_PH, photo: PHOTO_PH('flammingo.eu'), vat: ['19 % gewählt: Anzünder aus Holzwolle und Wachs stehen nicht in Anlage 2 UStG. Manche Händler berechnen 7 %; bitte mit dem Steuerberater bestätigen', '19 % retenu : les allume-feu en laine de bois et cire ne figurent pas à l\'annexe 2 de l\'UStG. Certains vendeurs appliquent 7 % ; à confirmer avec le comptable', '19 % chosen: wood wool and wax firelighters are not in Annex 2 of the UStG. Some sellers charge 7 %; please confirm with the tax adviser', '19 % elegido: las pastillas de lana de madera y cera no están en el anexo 2 de la UStG. Algunos vendedores aplican el 7 %; confirmar con el asesor fiscal'] },
+      ph: { price: PRICE_PH, vat: ['19 % gewählt: Anzünder aus Holzwolle und Wachs stehen nicht in Anlage 2 UStG. Manche Händler berechnen 7 %; bitte mit dem Steuerberater bestätigen', '19 % retenu : les allume-feu en laine de bois et cire ne figurent pas à l\'annexe 2 de l\'UStG. Certains vendeurs appliquent 7 % ; à confirmer avec le comptable', '19 % chosen: wood wool and wax firelighters are not in Annex 2 of the UStG. Some sellers charge 7 %; please confirm with the tax adviser', '19 % elegido: las pastillas de lana de madera y cera no están en el anexo 2 de la UStG. Algunos vendedores aplican el 7 %; confirmar con el asesor fiscal'] },
       desc: ['Anzünder aus Holzwolle und pflanzlichem Wachs für Kamin, Kaminofen, Grill und Feuerschale. Ein Anzünder reicht, um ein Feuer zu entfachen. Karton mit 5 kg, rund 400 Stück.', 'Allume-feu en laine de bois et cire végétale pour cheminée, poêle, barbecue et brasero. Un seul suffit pour allumer un feu. Carton de 5 kg, environ 400 pièces.', 'Firelighters made of wood wool and plant wax for fireplaces, stoves, barbecues and fire bowls. One is enough to start a fire. 5 kg box, about 400 pieces.', 'Pastillas de lana de madera y cera vegetal para chimenea, estufa, barbacoa y brasero. Basta una para encender el fuego. Caja de 5 kg, unas 400 unidades.'],
       variantLabel: 'Menge',
-      variants: [{ id: '5', label: '5 kg', kg: 5, pack: ['Karton, ca. 400 Stück', 'carton, env. 400 pièces', 'box, approx. 400 pieces', 'caja, aprox. 400 unidades'], price: 2999 }]
+      variants: [{ id: '5', label: '5 kg', kg: 5, pack: ['Karton, ca. 400 Stück', 'carton, env. 400 pièces', 'box, approx. 400 pieces', 'caja, aprox. 400 unidades'], price: 2999, photos: ['karton.webp'] }]
     },
     {
       slug: 'ks-auftausalz-25kg', name: ['K+S Auftausalz', 'Sel de déneigement K+S', 'K+S de-icing salt', 'Sal de deshielo K+S'], type: 'bag', cat: 'winterdienst', kind: 'Streusalz',
       brand: 'K+S', vat: 19, consumable: true,
-      ph: { price: PRICE_PH, photo: ['Foto fehlt: K+S zeigt auf seiner Seite kein Produktfoto. Bitte ein eigenes Foto des Sacks schicken', 'photo manquante : K+S ne montre aucune photo du produit sur son site. Merci d\'envoyer une photo du sac', 'photo missing: K+S shows no product photo on its site. Please send a photo of the bag', 'falta la foto: K+S no muestra foto del producto en su web. Enviar una foto del saco'] },
+      ph: { price: PRICE_PH },
       desc: ['Auftausalz aus deutschem Steinsalz gegen Glätte auf Gehweg, Einfahrt und Treppe. Feine Kristalle tauen sofort, gröbere wirken länger. Sack mit 25 kg.', 'Sel de déneigement en sel gemme allemand contre le verglas sur le trottoir, l\'allée et les escaliers. Les cristaux fins agissent tout de suite, les plus gros plus longtemps. Sac de 25 kg.', 'De-icing salt made from German rock salt against ice on pavements, driveways and steps. Fine crystals thaw at once, coarser ones work longer. 25 kg bag.', 'Sal de deshielo de sal gema alemana contra el hielo en aceras, entradas y escaleras. Los cristales finos actúan al instante, los gruesos durante más tiempo. Saco de 25 kg.'],
       variantLabel: 'Menge',
-      variants: [{ id: '25', label: '25 kg', kg: 25, pack: ['Sack', 'sac', 'bag', 'saco'], price: 1624 }]
+      variants: [{ id: '25', label: '25 kg', kg: 25, pack: ['Sack', 'sac', 'bag', 'saco'], price: 1624, photos: ['sack.webp'] }]
     }
   );
 
