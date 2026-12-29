@@ -665,9 +665,9 @@ AW.INFO = {
       desc: ['Holzpellets aus Nadelholz der Marke Heizfuxx, zertifiziert nach ENplus A1, in Säcken à 15 kg auf der Palette bis zur Bordsteinkante geliefert.', 'Granulés de bois résineux de la marque Heizfuxx, certifiés ENplus A1, en sacs de 15 kg sur palette, livrés jusqu\'au trottoir.', 'Softwood pellets from the Heizfuxx brand, certified to ENplus A1, in 15 kg bags on a pallet, delivered to the kerb.', 'Pellets de madera de conífera de la marca Heizfuxx, certificados ENplus A1, en sacos de 15 kg sobre palé, entregados hasta el bordillo.'],
       variantLabel: 'Menge',
       variants: [
-        { id: '300', label: '300 kg', kg: 300, bags: 20, bagKg: 15, price: 25990, photos: ['palette.webp'] },
-        { id: '495', label: '495 kg', kg: 495, bags: 33, bagKg: 15, price: 34900, photos: ['palette.webp'] },
-        { id: '975', label: '975 kg', kg: 975, bags: 65, bagKg: 15, price: 53090, photos: ['palette.webp'] }
+        { id: '300', label: '300 kg', kg: 300, bags: 20, bagKg: 15, price: 25990, photos: ['palette.webp', 'sack-palette.webp'] },
+        { id: '495', label: '495 kg', kg: 495, bags: 33, bagKg: 15, price: 34900, photos: ['palette.webp', 'sack-palette.webp'] },
+        { id: '975', label: '975 kg', kg: 975, bags: 65, bagKg: 15, price: 53090, photos: ['palette.webp', 'sack-palette.webp'] }
       ]
     },
     {
@@ -692,7 +692,7 @@ AW.INFO = {
       ph: { price: PRICE_PH },
       desc: ['Auftausalz aus deutschem Steinsalz gegen Glätte auf Gehweg, Einfahrt und Treppe. Feine Kristalle tauen sofort, gröbere wirken länger. Sack mit 25 kg.', 'Sel de déneigement en sel gemme allemand contre le verglas sur le trottoir, l\'allée et les escaliers. Les cristaux fins agissent tout de suite, les plus gros plus longtemps. Sac de 25 kg.', 'De-icing salt made from German rock salt against ice on pavements, driveways and steps. Fine crystals thaw at once, coarser ones work longer. 25 kg bag.', 'Sal de deshielo de sal gema alemana contra el hielo en aceras, entradas y escaleras. Los cristales finos actúan al instante, los gruesos durante más tiempo. Saco de 25 kg.'],
       variantLabel: 'Menge',
-      variants: [{ id: '25', label: '25 kg', kg: 25, pack: ['Sack', 'sac', 'bag', 'saco'], price: 1624, photos: ['sack.webp'] }]
+      variants: [{ id: '25', label: '25 kg', kg: 25, pack: ['Sack', 'sac', 'bag', 'saco'], price: 1624, photos: ['sack-ks.webp', 'sack.webp'] }]
     }
   );
 
