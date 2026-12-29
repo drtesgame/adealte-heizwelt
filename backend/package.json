@@ -1,0 +1,23 @@
+{
+  "name": "adealtewarm-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Back end der Boutique Adealtewarm: API, Datenbank, Back-Office",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "migrate": "node src/migrate.js",
+    "seed": "node src/seed.js",
+    "create-admin": "node scripts/create-admin.js",
+    "purge": "node src/jobs.js",
+    "test": "node test/smoke.js",
+    "build:static": "node scripts/build-static.js"
+  },
+  "dependencies": {
+    "express": "4.21.2",
+    "pg": "8.13.1"
+  }
+}

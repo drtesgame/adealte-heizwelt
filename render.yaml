@@ -1,0 +1,37 @@
+# Render Blueprint : un service web gratuit (Node) qui sert la boutique, l'API et le back-office.
+# La base de données est chez Neon (gratuite, sans date d'expiration) : coller son adresse dans DATABASE_URL.
+# Les valeurs "sync: false" sont demandées par Render lors de la création.
+services:
+  - type: web
+    name: adealte-heizwelt
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: cd backend && npm ci --omit=dev
+    startCommand: cd backend && npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_SSL
+        value: verify
+      - key: PUBLIC_URL
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: MAIL_TRANSPORT
+        value: log
+      - key: MAIL_FROM
+        value: "Adealte Heizwelt <contact@adealteheizwelt.com>"
+      - key: BANK_HOLDER
+        sync: false
+      - key: BANK_IBAN
+        sync: false
+      - key: BANK_BIC
+        sync: false
