@@ -63,6 +63,15 @@ const hexOf = (p, v) => v.hex || (p.pellets ? pelletHex : '#0094c6');
 const isDevice = p => !p.pellets && !p.consumable;  // Elektrogeräte (WEEE, Sicherheitsangaben)
 const isFreight = p => !!(p.pellets || p.freight);  // Palettenware bis zur Bordsteinkante
 /* Mengenangabe unter der Auswahl: „20 Säcke à 15 kg“ oder eigene Packungsangabe */
+/* v36: veröffentlichte Bewertung eines Dritten mit Quelle, Datum und Hinweis (§ 5b Abs. 3 UWG); keine eigene Shop-Bewertung */
+const nfmt = (n, d = 0) => new Intl.NumberFormat(LOC(), { minimumFractionDigits: d, maximumFractionDigits: d }).format(n);
+const dLong = iso => new Intl.DateTimeFormat(LOC(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(iso + 'T00:00:00Z'));
+function rating(p) {
+  const r = (AW.RATINGS || {})[p.slug]; if (!r) return '';
+  const from = t(r.maker ? 'rateFromMaker' : 'rateFrom', esc(r.source), dLong(r.date)) + (r.note ? ` (${esc(txt(r.note))})` : '');
+  return `<div class="rating"><span class="rbar" aria-hidden="true"><span style="width:${Math.round(r.value / 5 * 100)}%"></span></span><b>${t('rateOf', nfmt(r.value, 1))}</b><span class="rcount">${r.count === 1 ? t('rateN1') : t('rateN', nfmt(r.count))}</span>
+    <span class="rsrc">${from}. ${t('rateNote')}</span></div>`;
+}
 const packText = (p, v) => v.bags ? t(v.packWord === 'Pakete' ? 'packsOf' : 'bagsOf', v.bags, v.bagKg) : v.pack ? txt(v.pack) : '';
 
 /* ---------- Voraussichtliches Lieferdatum (v35) ----------
@@ -336,6 +345,7 @@ V.produkt = slug => {
       <div>
         <span class="small">${esc(kindOf(p))}${p.brand ? ' · ' + esc(p.brand) : ''}</span>
         <h1 style="font-size:clamp(28px,4vw,40px)">${esc(pName(p))}</h1>
+        ${rating(p)}
         ${priceBlock(p, v, true)}${p.pellets ? `<a class="calclink" href="#rechner">${t('calcTeaserH')} ${ARROW}</a>` : ''}${notes}
         ${delivBox(p)}
         ${choose}

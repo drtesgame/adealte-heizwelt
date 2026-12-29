@@ -8,6 +8,13 @@ AW.LANGS = [
   { id: 'es', name: 'Español', short: 'ES', locale: 'es-ES' }
 ];
 AW.I = {
+  // v36: Bewertungen Dritter (§ 5b UWG)
+  rateOf: ['{0} von 5', '{0} sur 5', '{0} out of 5', '{0} de 5'],
+  rateN1: ['1 Bewertung', '1 avis', '1 rating', '1 valoración'],
+  rateN: ['{0} Bewertungen', '{0} avis', '{0} ratings', '{0} valoraciones'],
+  rateFrom: ['Bewertungen von {0}, Stand {1}', 'Avis publiés sur {0}, au {1}', 'Ratings from {0}, as of {1}', 'Valoraciones publicadas en {0}, a {1}'],
+  rateFromMaker: ['Bewertungen auf der Seite des Herstellers ({0}), Stand {1}', 'Avis sur le site du fabricant ({0}), au {1}', 'Ratings on the maker\'s site ({0}), as of {1}', 'Valoraciones en la web del fabricante ({0}), a {1}'],
+  rateNote: ['Die Bewertungen stammen von dieser Seite. Adealte Heizwelt hat sie nicht geprüft und nicht ausgewählt.', 'Les avis viennent de ce site. Adealte Heizwelt ne les a pas vérifiés ni choisis.', 'The ratings come from that site. Adealte Heizwelt has not checked or selected them.', 'Las valoraciones proceden de ese sitio. Adealte Heizwelt no las ha verificado ni seleccionado.'],
   // v35: Lieferdatum und Packungsangaben
   etaL: ['voraussichtlich {0}', 'estimée : {0}', 'expected {0}', 'prevista: {0}'],
   etaNote: ['Werktage Montag bis Freitag ohne bundesweite Feiertage, gerechnet ab dem nächsten Werktag nach Zahlungseingang.', 'Jours ouvrables du lundi au vendredi hors jours fériés nationaux, à compter du jour ouvrable suivant la réception du paiement.', 'Working days Monday to Friday excluding national holidays, counted from the next working day after payment arrives.', 'Días laborables de lunes a viernes sin festivos nacionales, contados desde el día laborable siguiente al pago.'],

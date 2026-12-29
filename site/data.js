@@ -760,3 +760,20 @@ AW.INFO = {
 
   AW.INFO['heizfuxx-pellets-blue'] = { use: PEL_USE, box: PEL_BOX, energy: PEL_KWH(975, '4.485'), care: PEL_CARE, safe: PEL_SAFE };
 })();
+
+/* v36 (29.12.2026): Veröffentlichte Bewertungen Dritter, auf Wunsch des Inhabers.
+   Nur Sternwert und Anzahl, gelesen auf der genannten Seite am angegebenen Tag; keine Bewertungstexte übernommen.
+   Es sind KEINE Bewertungen dieses Shops: Anzeige mit Quelle, Datum und Hinweis nach § 5b Abs. 3 UWG, nicht in den strukturierten Daten.
+   Artikel ohne gefundene Bewertung bekommen keinen Eintrag. Quellen und Links: site/BEWERTUNGEN.md. */
+AW.RATINGS = {
+  'beurer-hd-75-cosy': { value: 4.2, count: 9296, source: 'Amazon.de', date: '2026-12-29' },
+  'medisana-hu-665': { value: 4.2, count: 26928, source: 'Amazon.de', date: '2026-12-29' },
+  'beurer-fw-20-cosy': { value: 4.1, count: 2045, source: 'Amazon.de', date: '2026-12-29' },
+  'dreo-atom-316': { value: 4.5, count: 12622, source: 'Amazon.de', date: '2026-12-29' },
+  'delonghi-radia-s-trrs0920': { value: 4.5, count: 7152, source: 'Amazon.de', date: '2026-12-29' },
+  'comfee-mddf-20den7-wf': { value: 4.4, count: 7223, source: 'Amazon.de', date: '2026-12-29' },
+  'heizfuxx-pellets-blue': { value: 4.2, count: 224, source: 'Amazon.de', date: '2026-12-29', note: ['Angebot mit 2 Säcken à 15 kg', 'offre de 2 sacs de 15 kg', 'listing for 2 bags of 15 kg', 'oferta de 2 sacos de 15 kg'] },
+  'heizfuxx-ruf-blue-960': { value: 4.5, count: 193, source: 'Amazon.de', date: '2026-12-29' },
+  'flammingo-holzwolle-anzuender-5kg': { value: 5.0, count: 1, source: 'flammingo.eu', maker: true, date: '2026-12-29' },
+  'ks-auftausalz-25kg': { value: 5.0, count: 5, source: 'altruan.de', date: '2026-12-29' }
+};
