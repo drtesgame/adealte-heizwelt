@@ -80,10 +80,13 @@ async function firstOrderOk(c, email, adr, customerId) {
 const hasPallet = (set, lines) => lines.some(l => !l.missing && l.is_pellets && Number(l.weight_kg || 0) >= (set.firstOrderPalletKg || 900));
 /* 10 % auf alle Artikel, 12 Stunden ab dem ersten Besuch (Zeitpunkt im signierten Cookie) */
 const visitOk = (set, start) => !!(set.visitPercent && start && Date.now() - start < (set.visitHours || 12) * 3600e3);
-/* Höchster zustehender Rabatt, nicht kombinierbar: Erstbestellung Granulat, Besuchsrabatt oder Gutschein */
-function bestDiscount(set, cp, first, visit) {
-  const c = [[first ? set.firstOrderPercent || 0 : 0, 'first'], [visit ? set.visitPercent || 0 : 0, 'visit'], [cp ? cp.percent : 0, 'voucher']].sort((a, b) => b[0] - a[0])[0];
-  return c[0] ? { percent: c[0], kind: c[1] } : { percent: 0, kind: null };
+/* Rabatt je Artikel, nie kombiniert: der höchste zustehende gilt. 15 % (erste Granulat-Bestellung) nur auf Granulat (Inhaber, 30.12.2026),
+   10 % (erste 12 Stunden) und Gutschein auf alles. */
+function pctOf(set, cp, first, visit) {
+  return l => {
+    const c = [[first && l.is_pellets ? set.firstOrderPercent || 0 : 0, 'first'], [visit ? set.visitPercent || 0 : 0, 'visit'], [cp ? cp.percent : 0, 'voucher']].sort((a, b) => b[0] - a[0])[0];
+    return c[0] ? c : [0, null];
+  };
 }
 
 /* Vorschau der Summen (ohne Speichern) */
@@ -100,9 +103,8 @@ r.post('/quote', ah(async (req, res) => {
   const email = str(req.body?.email, 254).toLowerCase(); const a = req.body?.adr ? adrIn(req.body.adr) : null;
   const first = await firstOrderOk(pool, mailOk(email) ? email : null, a && !a.error ? a : null, req.customerId);
   const pal = hasPallet(set, ok);
-  const d = bestDiscount(set, cp, first && pal, visitOk(set, req.visitStart));
-  const t = totals(ok, { voucherPercent: d.percent, shipCents: m === 'express' ? set.versandExpress : set.versandStandard, method: m });
-  res.json({ totals: { ...t, kind: t.disc ? d.kind : null, percent: t.disc ? d.percent : 0, code: d.kind === 'voucher' && t.disc ? cp.code : null, firstChecked: mailOk(email), firstPercent: set.firstOrderPercent, needsPallet: first && !pal, visitEnds: visitOk(set, req.visitStart) ? req.visitStart + (set.visitHours || 12) * 3600e3 : null }, first, lines: lines.map(l => l.missing ? { slug: l.slug, v: l.code, missing: true } : { slug: l.slug, v: l.code, price: l.price_cents, available: 99 }) });
+  const t = totals(ok, { pctOf: pctOf(set, cp, first && pal, visitOk(set, req.visitStart)), shipCents: m === 'express' ? set.versandExpress : set.versandStandard, method: m });
+  res.json({ totals: { ...t, code: t.parts.some(x => x.kind === 'voucher') ? cp.code : null, firstChecked: mailOk(email), firstPercent: set.firstOrderPercent, needsPallet: first && !pal, visitEnds: visitOk(set, req.visitStart) ? req.visitStart + (set.visitHours || 12) * 3600e3 : null }, first, lines: lines.map(l => l.missing ? { slug: l.slug, v: l.code, missing: true } : { slug: l.slug, v: l.code, price: l.price_cents, available: 99 }) });
 }));
 
 /* Bestellung anlegen – alles in einer Transaktion (C1, C2, C3, C6) */
@@ -133,20 +135,19 @@ r.post('/', ah(async (req, res) => {
     const cp = await activeCoupon(c, req.customerId, true);
     // gleichzeitige Erstbestellungen derselben Adresse nacheinander prüfen
     await c.query('SELECT pg_advisory_xact_lock(hashtext($1)), pg_advisory_xact_lock(hashtext($2))', ['first:' + email, 'first:' + adr.zip]);
-    const d = bestDiscount(set, cp, hasPallet(set, lines) && await firstOrderOk(c, email, adr, req.customerId), visitOk(set, req.visitStart));
-    const t = totals(lines, { voucherPercent: d.percent, shipCents: method === 'express' ? set.versandExpress : set.versandStandard, method });
+    const t = totals(lines, { pctOf: pctOf(set, cp, hasPallet(set, lines) && await firstOrderOk(c, email, adr, req.customerId), visitOk(set, req.visitStart)), shipCents: method === 'express' ? set.versandExpress : set.versandStandard, method });
     if (b.expectedTotal != null && Number(b.expectedTotal) !== t.total) return { error: 'price_changed', status: 409, totals: t };
     const num = (await c.query(`SELECT 'AW-' || to_char(now() AT TIME ZONE 'Europe/Berlin', 'YYYY') || '-' || lpad(nextval('order_number_seq')::text, 5, '0') AS n`)).rows[0].n;
     const o = (await c.query(`INSERT INTO orders (order_number, customer_id, email, lang, ship_first_name, ship_last_name, ship_street, ship_zip, ship_city, ship_phone,
-        payment_method, subtotal_cents, discount_cents, shipping_cents, total_cents, vat, coupon_id, shipping_method, view_key_hash, payment_provider, discount_kind)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21) RETURNING *`,
+        payment_method, subtotal_cents, discount_cents, shipping_cents, total_cents, vat, coupon_id, shipping_method, view_key_hash, payment_provider, discount_kind, discount_parts)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22) RETURNING *`,
       [num, req.customerId || null, email, lg, adr.first_name, adr.last_name, adr.street, adr.zip, adr.city, hasPel ? adr.phone : null,
-        pay, t.sub, t.disc, t.ship, t.total, JSON.stringify(t.vat), t.disc && d.kind === 'voucher' ? cp.id : null, method, S.sha(viewKey), P.providerOf(pay), t.disc ? d.kind : null])).rows[0];
+        pay, t.sub, t.disc, t.ship, t.total, JSON.stringify(t.vat), t.parts.some(x => x.kind === 'voucher') ? cp.id : null, method, S.sha(viewKey), P.providerOf(pay), t.kind, t.parts.length ? JSON.stringify(t.parts) : null])).rows[0];
     for (const l of lines) {
       await c.query(`INSERT INTO order_items (order_id, product_id, variant_id, sku, name, variant_label, qty, unit_price_cents, vat_rate) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
         [o.id, l.product_id, l.variant_id, l.sku, l.name.de, l.label.de === 'Standard' ? null : l.label.de, l.qty, l.unit_price_cents, l.vat_rate]);
     }
-    if (t.disc && d.kind === 'voucher') {
+    if (t.parts.some(x => x.kind === 'voucher')) {
       const u = await c.query('UPDATE coupons SET redeemed_at=now(), redeemed_order_id=$1 WHERE id=$2 AND redeemed_at IS NULL AND expires_at > now() RETURNING id', [o.id, cp.id]);
       if (!u.rows[0]) throw new Error('coupon race');
     }

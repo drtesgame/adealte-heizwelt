@@ -8,7 +8,7 @@ async function ordersFor(where, params) {
   return o.rows.map(r => { const items = it.rows.filter(i => i.order_id === r.id); return ({
     num: r.order_number, invoice: r.invoice_number, date: new Date(r.created_at).getTime(), status: r.status, email: r.email, lang: r.lang,
     items: items.map(i => ({ slug: i.slug, v: i.code, sku: i.sku, name: i.name, label: i.variant_label || 'Standard', qty: i.qty, price: i.unit_price_cents, vat: i.vat_rate })),
-    totals: { sub: r.subtotal_cents, disc: r.discount_cents, ship: r.shipping_cents, method: r.shipping_method || 'standard', shipKnown: true, total: r.total_cents, vat: r.vat, code: r.coupon_code || null, kind: r.discount_kind || (r.coupon_code ? 'voucher' : null), hasDev: items.some(i => i.vat_rate === 19), hasPel: items.some(i => i.vat_rate === 7) },
+    totals: { sub: r.subtotal_cents, disc: r.discount_cents, ship: r.shipping_cents, method: r.shipping_method || 'standard', shipKnown: true, total: r.total_cents, vat: r.vat, code: r.coupon_code || null, kind: r.discount_kind || (r.coupon_code ? 'voucher' : null), parts: r.discount_parts || null, hasDev: items.some(i => i.vat_rate === 19), hasPel: items.some(i => i.vat_rate === 7) },
     adr: { vorname: r.ship_first_name, nachname: r.ship_last_name, strasse: r.ship_street, plz: r.ship_zip, ort: r.ship_city, land: 'Deutschland', telefon: r.ship_phone || '' },
     pay: r.payment_method, payStatus: r.payment_status, payProvider: r.payment_provider || null, paidAt: r.paid_at ? new Date(r.paid_at).getTime() : null
   }); });

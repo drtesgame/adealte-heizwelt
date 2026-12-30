@@ -68,30 +68,32 @@ process.env.BANK_IBAN = 'DE00 1234 TEST';
   });
   const adr = { vorname: 'Eva', nachname: 'Test', strasse: 'Hauptstr. 1', plz: '10115', ort: 'Berlin', telefon: '030123' };
   const items = [{ slug: 'holzpellets-palette', v: '990', qty: 2 }, { slug: 'beurer-hd-75-cosy', v: 'c3', qty: 1 }];
-  await step('Angebot mit 15 % Erstbestellungsrabatt und MwSt. je Satz', async () => {
+  await step('Angebot: 15 % nur auf das Granulat, Rest mit dem besten anderen Rabatt, MwSt. je Satz', async () => {
     const t = (await A.post('/api/orders/quote', { items })).body.totals;
-    // 15 % nur auf die Waren: 7 % und 19 % anteilig nach dem Rabatt
-    assert.equal(t.sub, 94880); assert.equal(t.disc, 14232); assert.equal(t.kind, 'first'); assert.equal(t.ship, 0); assert.equal(t.method, 'standard');
-    assert.equal(t.total, 94880 - 14232);
-    assert.deepEqual(t.vat, { 7: 4998, 19: 679 });
-    assert.equal(Math.round((94880 - 14232 - 5000 * 0.85) * 7 / 107), 4998);
+    // Granulat 89880 → 15 % = 13482 (7 %); Heizdecke 5000 → Gutschein 10 % = 500 (19 %); je Artikel nur ein Rabatt
+    assert.equal(t.sub, 94880); assert.equal(t.disc, 13982); assert.equal(t.kind, 'first'); assert.equal(t.ship, 0); assert.equal(t.method, 'standard');
+    assert.deepEqual(t.parts, [{ kind: 'first', percent: 15, cents: 13482 }, { kind: 'voucher', percent: 10, cents: 500 }]);
+    assert.equal(t.total, 94880 - 13982);
+    assert.deepEqual(t.vat, { 7: Math.round(76398 * 7 / 107), 19: Math.round(4500 * 19 / 119) });
     const e = (await A.post('/api/orders/quote', { items, ship: 'express' })).body.totals;
-    assert.equal(e.ship, 1000); assert.equal(e.disc, 14232); assert.equal(e.total, 94880 - 14232 + 1000); // Express wird nicht rabattiert
-    assert.deepEqual(e.vat, { 7: 5060, 19: 687 });
+    assert.equal(e.ship, 1000); assert.equal(e.disc, 13982); assert.equal(e.total, 94880 - 13982 + 1000); // Express wird nicht rabattiert
+    const p7 = Math.round(1000 * 76398 / 80898);
+    assert.deepEqual(e.vat, { 7: Math.round(76398 * 7 / 107) + Math.round(p7 * 7 / 107), 19: Math.round(4500 * 19 / 119) + Math.round((1000 - p7) * 19 / 119) });
   });
   await step('Bestellung mit Konto: Erstbestellungsrabatt statt Gutschein, nicht kombinierbar', async () => {
     assert.equal((await A.post('/api/orders', { items, email: 'eva@test.de', adr: { ...adr, telefon: '' }, pay: 'Vorkasse per Überweisung' })).body.error, 'phone');
     assert.equal((await A.post('/api/orders', { items, email: 'eva@test.de', adr, pay: 'Vorkasse per Überweisung', expectedTotal: 1 })).body.error, 'price_changed');
     const r = await A.post('/api/orders', { items, email: 'eva@test.de', adr, pay: 'Vorkasse per Überweisung', saveAddress: true, lang: 'fr' });
     assert.equal(r.status, 201); num1 = r.body.order.num; assert.match(num1, /^AW-\d{4}-00001$/);
-    assert.equal(r.body.order.totals.disc, 14232); assert.equal(r.body.order.totals.kind, 'first'); assert.equal(r.body.order.payStatus, 'offen');
+    assert.equal(r.body.order.totals.disc, 13982); assert.equal(r.body.order.totals.kind, 'first'); assert.equal(r.body.order.totals.parts.length, 2); assert.equal(r.body.order.payStatus, 'offen');
     assert.ok(r.body.key && r.body.redirect === null);
-    assert.ok(M.outbox.at(-1).html.includes('Widerrufsbelehrung') && M.outbox.at(-1).html.includes('Remise sur la première commande'));
+    assert.ok(M.outbox.at(-1).html.includes('Widerrufsbelehrung') && M.outbox.at(-1).html.includes('Première commande de granulés (sur les granulés) −15 %'));
     assert.ok(M.outbox.at(-1).html.includes('DE00 1234 TEST') && M.outbox.at(-1).html.includes(num1));
     const me = (await A.get('/api/auth/me')).body.me;
-    assert.ok(!me.voucher.redeemed); assert.equal(me.addresses.length, 1); // Gutschein bleibt für eine spätere Bestellung
+    assert.ok(me.voucher.redeemed); assert.equal(me.addresses.length, 1); // Gutschein auf der Heizdecke eingelöst
+    assert.ok(M.outbox.find(m => m.html && m.html.includes(num1) && m.html.includes('Bon de bienvenue −10 %')));
     const r2 = (await A.post('/api/orders/quote', { items })).body.totals;
-    assert.equal(r2.disc, 9488); assert.equal(r2.kind, 'voucher'); // zweite Bestellung: nur noch der 10-%-Gutschein
+    assert.equal(r2.disc, 0); // zweite Granulat-Bestellung: keine 15 % mehr, Gutschein verbraucht
   });
   await step('Ohne Konto bestellen; Rabatt nur einmal je E-Mail und je Adresse; Bestand unbegrenzt', async () => {
     assert.deepEqual((await G.get('/api/catalog')).body.settings.paymentMethods, ['Vorkasse per Überweisung']); // ohne Schlüssel nur Überweisung
@@ -102,11 +104,10 @@ process.env.BANK_IBAN = 'DE00 1234 TEST';
     assert.equal((await G.post('/api/orders/quote', { items: [{ slug: 'hoyer-pellets-990', v: '495', qty: 2 }], email: 'gast@test.de', adr: gadr })).body.totals.disc, 0);
     const one = [{ slug: 'olimp-premium-975', v: '975', qty: 1 }, { slug: 'dreo-atom-316', v: 'c1', qty: 1 }];
     const q1 = (await G.post('/api/orders/quote', { items: one, email: 'gast@test.de', adr: gadr })).body;
-    const sub = q1.totals.sub, disc = Math.round(sub * 0.15);
+    const sub = q1.totals.sub, pel = sub - 4200, disc = Math.round(pel * 0.15);
     assert.equal(q1.first, true); assert.equal(q1.totals.disc, disc); assert.equal(q1.totals.needsPallet, false);
-    // MwSt. nach Rabatt: jeder Satz trägt den Rabatt anteilig
-    const d19 = Math.round(disc * 4200 / sub);
-    assert.equal(q1.totals.vat[19], Math.round((4200 - d19) * 19 / 119)); assert.equal(q1.totals.vat[7], Math.round((sub - 4200 - (disc - d19)) * 7 / 107));
+    // 15 % nur auf das Granulat (7 %); der Heizlüfter (19 %) behält seinen Preis
+    assert.equal(q1.totals.vat[19], Math.round(4200 * 19 / 119)); assert.equal(q1.totals.vat[7], Math.round((pel - disc) * 7 / 107));
     const g = await G.post('/api/orders', { items: one, email: 'gast@test.de', adr: gadr, pay: 'Vorkasse per Überweisung', expectedTotal: sub - disc });
     assert.equal(g.status, 201); assert.equal(g.body.order.totals.disc, disc); assert.equal(g.body.order.totals.kind, 'first');
     const gnum = g.body.order.num, gkey = g.body.key;
@@ -307,6 +308,10 @@ process.env.BANK_IBAN = 'DE00 1234 TEST';
     // Palette Granulat bei der ersten Bestellung: 15 % statt 10 %
     const pal = (await V.post('/api/orders/quote', { items: [{ slug: 'heizfuxx-pellets-blue', v: '975', qty: 1 }], email: 'neu@test.de' })).body.totals;
     assert.equal(pal.kind, 'first'); assert.equal(pal.disc, Math.round(53090 * 0.15));
+    // gemischt: 15 % auf das Granulat, 10 % auf den Heizlüfter, je Artikel nur einer
+    const mix = (await V.post('/api/orders/quote', { items: [{ slug: 'heizfuxx-pellets-blue', v: '975', qty: 1 }, ...dreo], email: 'neu@test.de' })).body.totals;
+    assert.deepEqual(mix.parts, [{ kind: 'first', percent: 15, cents: Math.round(53090 * 0.15) }, { kind: 'visit', percent: 10, cents: 420 }]);
+    assert.equal(mix.vat[19], Math.round(3780 * 19 / 119)); assert.equal(mix.vat[7], Math.round((53090 - Math.round(53090 * 0.15)) * 7 / 107));
     // nach 12 Stunden: kein Besuchsrabatt mehr
     const k = await S.fvSecret(); const old = Date.now() - 13 * 3600e3;
     V.jar.aw_fv = old + '.' + S.fvSign(old, k);
@@ -316,7 +321,7 @@ process.env.BANK_IBAN = 'DE00 1234 TEST';
     await V.get('/api/catalog'); assert.notEqual(V.jar.aw_fv.split('.')[1], 'x'.repeat(32));
     const o = await V.post('/api/orders', { items: dreo, email: 'besuch@test.de', adr: { vorname: 'B', nachname: 'B', strasse: 'Weg 1', plz: '01067', ort: 'Dresden', telefon: '' }, pay: 'Vorkasse per Überweisung' });
     assert.equal(o.status, 201); assert.equal(o.body.order.totals.kind, 'visit');
-    assert.ok(M.outbox.at(-1).html.includes('Willkommensrabatt 10 %'));
+    assert.ok(M.outbox.at(-1).html.includes('Willkommensrabatt −10 %'));
   });
   await step('Echte Adressen für Suchmaschinen', async () => {
     const r = await fetch(base + '/fr/produkt/dreo-atom-316'); assert.equal(r.status, 200);

@@ -150,23 +150,31 @@ let VISIT = null;
 if (!API) { VISIT = S.get('fv', 0) || Date.now(); S.set('fv', VISIT); }
 const visitEnds = () => VISIT && AW.SHOP.visitPercent ? VISIT + (AW.SHOP.visitHours || 12) * 3600e3 : 0;
 const visitActive = () => Date.now() < visitEnds();
+/* Rabatt je Artikel, nie kombiniert, der höchste gilt: 15 % nur auf Granulat (erste Granulat-Bestellung mit ganzer Palette, Inhaber 30.12.2026),
+   10 % in den ersten 12 Stunden und Gutschein auf alles. Gleiche Regel wie im Backend (money.js, orders.js). */
 function discountOf(lines, u, first) {
-  const c = [[first !== false && hasPallet(lines) ? AW.SHOP.firstOrderPercent || 0 : 0, 'first'], [visitActive() ? AW.SHOP.visitPercent || 0 : 0, 'visit'], [voucherActive(u) ? AW.SHOP.voucherPercent : 0, 'voucher']].sort((a, b) => b[0] - a[0])[0];
-  return c[0] ? { percent: c[0], kind: c[1] } : { percent: 0, kind: null };
+  const pal = first !== false && hasPallet(lines), vis = visitActive() ? AW.SHOP.visitPercent || 0 : 0, vou = voucherActive(u) ? AW.SHOP.voucherPercent : 0;
+  return l => { const c = [[pal && l.pellets ? AW.SHOP.firstOrderPercent || 0 : 0, 'first'], [vis, 'visit'], [vou, 'voucher']].sort((a, b) => b[0] - a[0])[0]; return c[0] ? c : [0, null]; };
+}
+/* Rabattzeilen: je Art eine Zeile (ältere Bestellungen ohne Aufteilung: eine Zeile) */
+const discRows = T => T.parts && T.parts.length ? T.parts : T.disc ? [{ kind: T.kind || (T.code ? 'voucher' : null), percent: T.percent || 0, cents: T.disc }] : [];
+function discName(x, T, live) {
+  if (x.kind === 'first') return (x.percent ? t('firstDisc', x.percent) : t('firstDiscShort')) + (live && T.firstPending ? `<br><span class="small">${t('firstPending')}</span>` : '');
+  if (x.kind === 'visit') return (x.percent ? t('visitDisc', x.percent) : t('visitDiscShort')) + (live ? `<br><span class="small" data-countdown="${visitEnds()}">${left(visitEnds())}</span>` : '');
+  return `${t('voucher')} ${esc(T.code || '')}${x.percent ? ` (−${x.percent} %)` : ''}`;
 }
 const normStreet = s => String(s || '').toLowerCase().replace(/ß/g, 'ss').replace(/strasse|str\./g, 'str').replace(/[^a-z0-9äöü]/g, '');
 function totals(lines, u, method = 'standard', first) {
-  const by = {}; let sub = 0, hasDev = false;
-  lines.forEach(l => { const g = l.price * l.qty; by[l.vat] = (by[l.vat] || 0) + g; sub += g; if (l.device) hasDev = true; });
-  const D = discountOf(lines, u, first); const disc = D.percent ? Math.round(sub * D.percent / 100) : 0;
+  const by = {}, dby = {}, P = {}; let sub = 0, disc = 0, hasDev = false; const pf = discountOf(lines, u, first);
+  lines.forEach(l => { const g = l.price * l.qty, [pc, k] = pf(l), d = pc ? Math.round(g * pc / 100) : 0; by[l.vat] = (by[l.vat] || 0) + g; dby[l.vat] = (dby[l.vat] || 0) + d; sub += g; disc += d; if (d) { P[k] = P[k] || { kind: k, percent: pc, cents: 0 }; P[k].cents += d; } if (l.device) hasDev = true; });
+  const parts = Object.values(P).sort((a, b) => b.cents - a.cents), D = parts[0] || { kind: null, percent: 0 };
   const rates = Object.keys(by).map(Number).sort((a, b) => b - a);
-  const vat = {}; let rest = disc;
-  const net = {};
-  rates.forEach((r, i) => { const d = i === rates.length - 1 ? rest : Math.round(disc * by[r] / sub); rest -= d; net[r] = by[r] - d; vat[r] = Math.round(net[r] * r / (100 + r)); });
+  const vat = {}, net = {};
+  rates.forEach(r => { net[r] = by[r] - dby[r]; vat[r] = Math.round(net[r] * r / (100 + r)); });
   /* Versand: eine Pauschale je Bestellung; MwSt. anteilig nach den Steuersätzen der Waren */
   const m = method === 'express' ? 'express' : 'standard', ship = lines.length ? (shipFee(m) || 0) : 0;
   if (ship) { const base = sub - disc; let left = ship; rates.forEach((r, i) => { const part = i === rates.length - 1 ? left : (base ? Math.round(ship * net[r] / base) : 0); left -= part; vat[r] += Math.round(part * r / (100 + r)); }); }
-  return { sub, disc, ship, method: m, shipKnown: true, hasDev, hasPel: lines.some(l => !l.device), total: sub - disc + ship, vat, code: disc && D.kind === 'voucher' ? u.voucher.code : null, kind: disc ? D.kind : null, percent: D.percent,
+  return { sub, disc, ship, method: m, shipKnown: true, hasDev, hasPel: lines.some(l => !l.device), total: sub - disc + ship, vat, parts, code: P.voucher ? u.voucher.code : null, kind: disc ? D.kind : null, percent: D.percent,
     needsPallet: first !== false && !hasPallet(lines) && !!AW.SHOP.firstOrderPercent, firstPending: first === undefined || first === null };
 }
 function cartLines() {
@@ -426,7 +434,7 @@ function vatRows(T, cls) { return Object.keys(T.vat).sort((a, b) => b - a).map(r
 function summary(T, btn = true) {
   return `<aside class="sum" aria-label="${t('summary')}"><h2 style="font-size:20px">${t('summary')}</h2><dl>
     <dt>${t('subtotal')}</dt><dd>${eur(T.sub)}</dd>
-    ${T.disc ? `<dt>${T.kind === 'first' ? t('firstDisc', T.percent) + (T.firstPending ? `<br><span class="small">${t('firstPending')}</span>` : '') : T.kind === 'visit' ? t('visitDisc', T.percent) + `<br><span class="small" data-countdown="${visitEnds()}">${left(visitEnds())}</span>` : `${t('voucher')} ${esc(T.code)} (−${T.percent} %)`}</dt><dd>−${eur(T.disc)}</dd>` : ''}
+    ${discRows(T).map(x => `<dt>${discName(x, T, true)}</dt><dd>−${eur(x.cents)}</dd>`).join('')}
     <dt>${t('shipRow', shipName(T.method))}</dt><dd>${T.ship ? eur(T.ship) : t('free')}</dd>
     <dt class="tot">${t('total')}</dt><dd class="tot">${eur(T.total)}</dd>${vatRows(T, 'vat')}</dl>
     ${T.needsPallet ? `<p class="note firsthint">${t('firstNeedPal', AW.SHOP.firstOrderPercent)}</p>` : ''}
@@ -569,7 +577,7 @@ function orderView(o) {
     ${o.items.map(l => `<tr><td>${itemName(l)}</td><td>${l.qty}</td><td>${l.vat} %</td><td>${eur(l.price * l.qty)}</td></tr>`).join('')}</tbody></table>
     <dl style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;margin-top:12px">
       <dt>${t('subtotal')}</dt><dd ${dd}>${eur(T.sub)}</dd>
-      ${T.disc ? `<dt>${T.kind === 'first' ? t('firstDiscShort') : T.kind === 'visit' ? t('visitDiscShort') : `${t('voucher')} ${esc(T.code || '')}`}</dt><dd ${dd}>−${eur(T.disc)}</dd>` : ''}
+      ${discRows(T).map(x => `<dt>${discName(x, T)}</dt><dd ${dd}>−${eur(x.cents)}</dd>`).join('')}
       <dt>${t('shipRow', shipName(T.method))}</dt><dd ${dd}>${T.ship ? eur(T.ship) : t('free')}</dd>
       <dt><b>${t('total')}</b></dt><dd ${dd}><b>${eur(T.total)}</b></dd>
       ${Object.keys(T.vat).sort((a, b) => b - a).map(r => `<dt class="small">${t('vatRow', r)}</dt><dd class="small" ${dd}>${eur(T.vat[r])}</dd>`).join('')}
@@ -946,7 +954,7 @@ const F = {
     const lines = cartLines(); const u = me(); const ck = S.get('checkout', null);
     if (!lines.length || !ck) return err(f, t('eCartEmpty'));
     const T = totals(lines, u, ck.ship, ck.first);
-    if (T.disc && T.kind === 'voucher') updateMe(x => { x.voucher.redeemed = Date.now(); });
+    if ((T.parts || []).some(x => x.kind === 'voucher')) updateMe(x => { x.voucher.redeemed = Date.now(); });
     const seq = S.get('seq', 0) + 1; S.set('seq', seq);
     const num = `AW-${new Date().getFullYear()}-${String(seq).padStart(5, '0')}`;
     const o = { num, date: Date.now(), lang: LANG, userId: u ? u.id : null, email: ck.email, adr: ck.adr, pay: ck.pay, items: lines.map(l => ({ slug: l.slug, v: l.v, name: l.name, label: l.label, qty: l.qty, price: l.price, vat: l.vat })), totals: T, status: 'Eingegangen' };

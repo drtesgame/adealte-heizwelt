@@ -59,7 +59,7 @@ function orderMail(lang, o) {
     html: wrap(`${payBlock(lang, o)}${onlineBlock(lang, o)}<p>${pick(lang, ['Danke! Wir haben deine Bestellung erhalten. Diese E-Mail bestätigt nur den Eingang; der Vertrag kommt mit unserer Auftragsbestätigung oder dem Versand zustande.', 'Merci ! Nous avons reçu votre commande. Cet e-mail confirme seulement la réception ; le contrat est conclu avec notre confirmation de commande ou l\'expédition.', 'Thank you! We have received your order. This email only confirms receipt; the contract is concluded with our order confirmation or dispatch.', '¡Gracias! Hemos recibido tu pedido. Este correo solo confirma la recepción; el contrato se celebra con nuestra confirmación del pedido o el envío.'])}</p>
       <table style="width:100%;border-collapse:collapse">${rows}
       <tr><td>${pick(lang, ['Zwischensumme', 'Sous-total', 'Subtotal', 'Subtotal'])}</td><td style="text-align:right">${eur(o.subtotal_cents, lang)}</td></tr>
-      ${o.discount_cents ? `<tr><td>${o.discount_kind === 'first' ? pick(lang, ['Rabatt auf die erste Bestellung', 'Remise sur la première commande', 'First-order discount', 'Descuento en el primer pedido']) : o.discount_kind === 'visit' ? pick(lang, ['Willkommensrabatt 10 %', 'Remise de bienvenue 10 %', 'Welcome discount 10%', 'Descuento de bienvenida 10 %']) : pick(lang, ['Willkommensgutschein', 'Bon de bienvenue', 'Welcome voucher', 'Cupón de bienvenida'])}</td><td style="text-align:right">−${eur(o.discount_cents, lang)}</td></tr>` : ''}
+      ${(o.discount_parts && o.discount_parts.length ? o.discount_parts : o.discount_cents ? [{ kind: o.discount_kind, percent: null, cents: o.discount_cents }] : []).map(x => `<tr><td>${discLabel(lang, x)}</td><td style="text-align:right">−${eur(x.cents, lang)}</td></tr>`).join('')}
       <tr><td>${pick(lang, o.shipping_method === 'express' ? ['Expressversand (2–3 Werktage)', 'Livraison express (2 à 3 jours ouvrables)', 'Express delivery (2–3 working days)', 'Envío exprés (2–3 días laborables)'] : ['Standardversand (5–7 Werktage)', 'Livraison standard (5 à 7 jours ouvrables)', 'Standard delivery (5–7 working days)', 'Envío estándar (5–7 días laborables)'])}</td><td style="text-align:right">${o.shipping_cents ? eur(o.shipping_cents, lang) : pick(lang, ['kostenlos', 'gratuite', 'free', 'gratis'])}</td></tr>
       <tr><td><b>${pick(lang, ['Gesamtsumme', 'Total', 'Total', 'Total'])}</b></td><td style="text-align:right"><b>${eur(o.total_cents, lang)}</b></td></tr>${vat}</table>
       <hr><h2>${esc(legal.agb.title)}</h2>${legal.agb.html}<hr><h2>${esc(legal.widerruf.title)}</h2>${legal.widerruf.html}`)
@@ -71,6 +71,13 @@ function onlineBlock(lang, o) {
   return `<p>${pick(lang, ['Zahlungsart: {0}. Du wirst zur sicheren Zahlungsseite weitergeleitet; wir liefern, sobald die Zahlung bestätigt ist.', 'Moyen de paiement : {0}. Vous êtes redirigé vers la page de paiement sécurisée ; nous livrons dès que le paiement est confirmé.', 'Payment method: {0}. You are taken to the secure payment page; we deliver once payment is confirmed.', 'Forma de pago: {0}. Te llevamos a la página de pago segura; enviamos en cuanto se confirme el pago.']).replace('{0}', esc(o.payment_method))}</p><hr>`;
 }
 /* Bankverbindung, wenn der Kunde nachträglich auf Überweisung wechselt */
+/* Rabattzeile: seit 30.12.2026 je Art getrennt (15 % auf Granulat, 10 % auf den Rest) */
+function discLabel(lang, x) {
+  const pc = x.percent ? ` −${x.percent} %` : '';
+  if (x.kind === 'first') return pick(lang, ['Erste Granulat-Bestellung (auf Granulat)', 'Première commande de granulés (sur les granulés)', 'First pellet order (on pellets)', 'Primer pedido de pellets (en los pellets)']) + pc;
+  if (x.kind === 'visit') return pick(lang, ['Willkommensrabatt', 'Remise de bienvenue', 'Welcome discount', 'Descuento de bienvenida']) + pc;
+  return pick(lang, ['Willkommensgutschein', 'Bon de bienvenue', 'Welcome voucher', 'Cupón de bienvenida']) + pc;
+}
 function bankMail(lang, o) {
   return { subject: pick(lang, ['Bankverbindung für deine Bestellung', 'Coordonnées bancaires pour votre commande', 'Bank details for your order', 'Datos bancarios de tu pedido']) + ' ' + o.order_number, html: wrap(payBlock(lang, o)) };
 }
