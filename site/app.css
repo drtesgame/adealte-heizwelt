@@ -764,5 +764,5 @@ footer .logo .brandmark{height:52px}
 .rating .rbar{display:none}
 @media(max-width:600px){.crate{font-size:12px;gap:4px}.crate .stars{font-size:12.5px}.crate .csrc{display:none}}
 
-/* v40 (30.12.2026) : couverture « flammes » (Guido Jansen / Unsplash), cadrée sur le bas des flammes */
-.cvimg img.unsp{object-position:50% 62%}
+/* v41 (30.12.2026) : couverture « maison sous la neige » (Vidar Nordli-Mathisen / Unsplash) */
+.cvimg img.unsp{object-position:50% 55%}

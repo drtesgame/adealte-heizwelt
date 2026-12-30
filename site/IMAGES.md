@@ -153,3 +153,8 @@ Toujours sans photo : German Pellets, Excellent, Olimp et la palette générique
 - img/cover/flammen.webp (2000 × 1330 px) : « Flames in the fireplace », photo de Guido Jansen sur Unsplash, https://unsplash.com/photos/yellow-fire-digital-wallpaper-Nz-zAt4qiuU (original 3888 × 2588 px). Licence Unsplash (https://unsplash.com/license) : usage commercial gratuit, crédit non obligatoire mais affiché sur la photo (« Foto: Guido Jansen / Unsplash »). Choisie par Grammy le 30.12.2026 parmi 3 propositions (les deux autres restent dans adealtewarm/cover-options/, non utilisées).
 - Fichier obtenu par une capture de la page Unsplash en très grande taille (les serveurs d'images Unsplash ne sont pas joignables depuis l'atelier), puis rogné. Pour la meilleure qualité, on peut le remplacer par le téléchargement « Download free » de la même page, sous le même nom.
 - L'ancienne couverture img/cover/holzofen.webp (Clay Banks) reste dans le dossier, elle n'est plus affichée.
+
+## v41 (30.12.2026) : couverture remplacée par la maison sous la neige
+- img/cover/schneehaus.webp (2000 × 1299 px) : « Snow », photo de Vidar Nordli-Mathisen sur Unsplash, https://unsplash.com/photos/snow-coated-house-at-nighttime-Bc3NXyX2XMk (original 2880 × 1863 px). Licence Unsplash (https://unsplash.com/license) : usage commercial gratuit, crédit non obligatoire mais affiché sur la photo (« Foto: Vidar Nordli-Mathisen / Unsplash »). Choisie par Grammy le 30.12.2026 à la place des flammes.
+- Même méthode que pour les flammes (capture de la page Unsplash, rognée) ; on peut la remplacer par le téléchargement « Download free » de la même page, sous le même nom.
+- Gardées dans le dossier, plus affichées : img/cover/flammen.webp (Guido Jansen) et img/cover/holzofen.webp (Clay Banks).

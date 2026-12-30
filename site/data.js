@@ -203,11 +203,11 @@ AW.SHOP = {
 /* Stimmungsfotos von Unsplash (Unsplash-Lizenz), direkt von images.unsplash.com eingebunden.
    Fällt ein Foto aus, bleibt die gezeichnete Szene sichtbar. Quellen: IMAGES.md */
 AW.SCENE_PHOTOS = {
-  cover: {  // v40 (30.12.2026): Wahl des Inhabers, Unsplash-Lizenz (kommerzielle Nutzung erlaubt), Original 3888 × 2588 px; vorher holzofen.webp (Clay Banks), Datei bleibt
-    src: 'https://images.unsplash.com/photo-1507048947301-7afc2aca0edc?ixlib=rb-4.1.0',
-    file: 'img/cover/flammen.webp',  // 2000 × 1330 px, von der Unsplash-Fotoseite übernommen
-    by: 'Guido Jansen', profile: 'https://unsplash.com/@gxjansen', page: 'https://unsplash.com/photos/yellow-fire-digital-wallpaper-Nz-zAt4qiuU',
-    alt: ['Flammen eines Kaminfeuers vor schwarzem Hintergrund', 'Flammes d\'un feu de cheminée sur fond noir', 'Fireplace flames against a black background', 'Llamas de una chimenea sobre fondo negro']
+  cover: {  // v41 (30.12.2026): Wahl des Inhabers, Unsplash-Lizenz (kommerzielle Nutzung erlaubt), Original 2880 × 1863 px; vorher flammen.webp (Guido Jansen) und holzofen.webp (Clay Banks), Dateien bleiben
+    src: 'https://images.unsplash.com/photo-1519334684146-245b81e04575?ixlib=rb-4.1.0',
+    file: 'img/cover/schneehaus.webp',  // 2000 × 1299 px, von der Unsplash-Fotoseite übernommen
+    by: 'Vidar Nordli-Mathisen', profile: 'https://unsplash.com/@vidarnm', page: 'https://unsplash.com/photos/snow-coated-house-at-nighttime-Bc3NXyX2XMk',
+    alt: ['Verschneites Haus bei Nacht', 'Maison sous la neige, la nuit', 'Snow-covered house at night', 'Casa cubierta de nieve de noche']
   },
   hero: {
     src: 'https://images.unsplash.com/photo-1698933787134-af2d451985c7?ixid=M3wxMDE3MjIwfDB8MXxzZWFyY2h8NHx8ZmlyZXBsYWNlJTIwbGl2aW5nJTIwcm9vbSUyMHdpbnRlcnxlbnwwfHx8fDE3OTgwMzcyMDh8Mg&ixlib=rb-4.1.0',
