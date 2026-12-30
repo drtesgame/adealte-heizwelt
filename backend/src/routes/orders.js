@@ -50,7 +50,7 @@ function cleanItems(items) {
   return [...m].map(([k, qty]) => { const [slug, code] = k.split('\u0000'); return { slug, code, qty }; });
 }
 async function loadLines(c, items, lock) {
-  const rows = await c.query(`SELECT v.id AS variant_id, v.code, v.sku, v.price_cents, v.label, v.weight_kg, p.id AS product_id, p.slug, p.name, p.vat_rate, p.is_pellets
+  const rows = await c.query(`SELECT v.id AS variant_id, v.code, v.sku, v.price_cents, v.label, v.weight_kg, p.id AS product_id, p.slug, p.name, p.vat_rate, p.is_pellets, (p.is_pellets OR p.kind->>'de' = 'Holzbriketts') AS is_fuel
     FROM product_variants v JOIN products p ON p.id=v.product_id
     WHERE v.active AND p.active AND (p.slug, v.code) IN (SELECT * FROM unnest($1::text[], $2::text[]))
     ORDER BY v.id ${lock ? 'FOR UPDATE OF v' : ''}`, [items.map(i => i.slug), items.map(i => i.code)]);
@@ -68,23 +68,23 @@ async function activeCoupon(c, customerId, lock) {
 /* Rabatt auf die erste Bestellung: keine frühere Bestellung mit derselben E-Mail-Adresse oder derselben Lieferadresse.
    Stornierte Bestellungen und abgebrochene Online-Zahlungen zählen nicht. */
 async function firstOrderOk(c, email, adr, customerId) {
-  // „Erste Bestellung von Granulat“ (Inhaber 30.12.2026): frühere Bestellungen mit Pellets zählen, andere nicht
+  // „Erste Bestellung von Granulat oder Briketts“ (Inhaber 30.12.2026): frühere Bestellungen mit Pellets oder Holzbriketts zählen, andere nicht
   if (!email && !customerId) return true;
   const r = await c.query(`SELECT 1 FROM orders o WHERE o.status <> 'storniert' AND o.payment_status NOT IN ('abgebrochen', 'fehlgeschlagen')
-      AND EXISTS (SELECT 1 FROM order_items i JOIN products p ON p.id = i.product_id WHERE i.order_id = o.id AND p.is_pellets)
+      AND EXISTS (SELECT 1 FROM order_items i JOIN products p ON p.id = i.product_id WHERE i.order_id = o.id AND (p.is_pellets OR p.kind->>'de' = 'Holzbriketts'))
       AND (($1::text IS NOT NULL AND lower(o.email) = lower($1)) OR ($2::text IS NOT NULL AND o.ship_zip = $2 AND norm_street(o.ship_street) = norm_street($3)) OR ($4::uuid IS NOT NULL AND o.customer_id = $4)) LIMIT 1`,
     [email, adr?.zip || null, adr?.street || '', customerId || null]);
   return !r.rows.length;
 }
-/* 15 % nur mit mindestens einer ganzen Palette Granulat (Inhaber, 30.12.2026) */
-const hasPallet = (set, lines) => lines.some(l => !l.missing && l.is_pellets && Number(l.weight_kg || 0) >= (set.firstOrderPalletKg || 900));
+/* 15 % nur mit mindestens einer ganzen Palette Granulat oder Holzbriketts (Inhaber, 30.12.2026) */
+const hasPallet = (set, lines) => lines.some(l => !l.missing && l.is_fuel && Number(l.weight_kg || 0) >= (set.firstOrderPalletKg || 900));
 /* 10 % auf alle Artikel, 12 Stunden ab dem ersten Besuch (Zeitpunkt im signierten Cookie) */
 const visitOk = (set, start) => !!(set.visitPercent && start && Date.now() - start < (set.visitHours || 12) * 3600e3);
-/* Rabatt je Artikel, nie kombiniert: der höchste zustehende gilt. 15 % (erste Granulat-Bestellung) nur auf Granulat (Inhaber, 30.12.2026),
+/* Rabatt je Artikel, nie kombiniert: der höchste zustehende gilt. 15 % (erste Brennstoff-Bestellung) nur auf Granulat und Holzbriketts (Inhaber, 30.12.2026),
    10 % (erste 12 Stunden) und Gutschein auf alles. */
 function pctOf(set, cp, first, visit) {
   return l => {
-    const c = [[first && l.is_pellets ? set.firstOrderPercent || 0 : 0, 'first'], [visit ? set.visitPercent || 0 : 0, 'visit'], [cp ? cp.percent : 0, 'voucher']].sort((a, b) => b[0] - a[0])[0];
+    const c = [[first && l.is_fuel ? set.firstOrderPercent || 0 : 0, 'first'], [visit ? set.visitPercent || 0 : 0, 'visit'], [cp ? cp.percent : 0, 'voucher']].sort((a, b) => b[0] - a[0])[0];
     return c[0] ? c : [0, null];
   };
 }

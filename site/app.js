@@ -61,7 +61,8 @@ const varLabel = p => p.variantLabel === 'Farbe' ? t('colour') : t('quantity');
 const pelletHex = '#c9a46a';
 const hexOf = (p, v) => v.hex || (p.pellets ? pelletHex : '#0094c6');
 const isDevice = p => !p.pellets && !p.consumable;  // Elektrogeräte (WEEE, Sicherheitsangaben)
-const isFreight = p => !!(p.pellets || p.freight);  // Palettenware bis zur Bordsteinkante
+const isFreight = p => !!(p.pellets || p.freight);
+const isFuel = p => !!(p.pellets || (p.kind && (p.kind.de || p.kind)) === 'Holzbriketts');  // 15 % auf die erste Bestellung von Granulat oder Holzbriketts (Inhaber, 30.12.2026)  // Palettenware bis zur Bordsteinkante
 /* Mengenangabe unter der Auswahl: „20 Säcke à 15 kg“ oder eigene Packungsangabe */
 /* v36: veröffentlichte Bewertung eines Dritten mit Quelle, Datum und Hinweis (§ 5b Abs. 3 UWG); keine eigene Shop-Bewertung */
 const nfmt = (n, d = 0) => new Intl.NumberFormat(LOC(), { minimumFractionDigits: d, maximumFractionDigits: d }).format(n);
@@ -144,7 +145,7 @@ const shipName = m => t(m === 'express' ? 'shipExp' : 'shipStd');
 const shipDays = m => t(m === 'express' ? 'dExp' : 'dStd');
 /* v44 (30.12.2026): 15 % auf die erste Bestellung, nur mit mindestens einer ganzen Palette (ab 900 kg), nicht mit dem Gutschein kombinierbar.
    first: true/false = vom Server (bzw. in der Vorschau lokal) geprüft, undefined = noch nicht geprüft (Warenkorb) */
-const hasPallet = lines => lines.some(l => l.pellets && (l.kg || 0) >= (AW.SHOP.firstOrderPalletKg || 900));
+const hasPallet = lines => lines.some(l => l.fuel && (l.kg || 0) >= (AW.SHOP.firstOrderPalletKg || 900));
 /* 10 % auf alle Artikel, 12 Stunden ab dem ersten Besuch: im Live-Shop vom Server (signiertes Cookie), in der Vorschau im Browser */
 let VISIT = null;
 if (!API) { VISIT = S.get('fv', 0) || Date.now(); S.set('fv', VISIT); }
@@ -154,7 +155,7 @@ const visitActive = () => Date.now() < visitEnds();
    10 % in den ersten 12 Stunden und Gutschein auf alles. Gleiche Regel wie im Backend (money.js, orders.js). */
 function discountOf(lines, u, first) {
   const pal = first !== false && hasPallet(lines), vis = visitActive() ? AW.SHOP.visitPercent || 0 : 0, vou = voucherActive(u) ? AW.SHOP.voucherPercent : 0;
-  return l => { const c = [[pal && l.pellets ? AW.SHOP.firstOrderPercent || 0 : 0, 'first'], [vis, 'visit'], [vou, 'voucher']].sort((a, b) => b[0] - a[0])[0]; return c[0] ? c : [0, null]; };
+  return l => { const c = [[pal && l.fuel ? AW.SHOP.firstOrderPercent || 0 : 0, 'first'], [vis, 'visit'], [vou, 'voucher']].sort((a, b) => b[0] - a[0])[0]; return c[0] ? c : [0, null]; };
 }
 /* Rabattzeilen: je Art eine Zeile (ältere Bestellungen ohne Aufteilung: eine Zeile) */
 const discRows = T => T.parts && T.parts.length ? T.parts : T.disc ? [{ kind: T.kind || (T.code ? 'voucher' : null), percent: T.percent || 0, cents: T.disc }] : [];
@@ -178,7 +179,7 @@ function totals(lines, u, method = 'standard', first) {
     needsPallet: first !== false && !hasPallet(lines) && !!AW.SHOP.firstOrderPercent, firstPending: first === undefined || first === null };
 }
 function cartLines() {
-  return cart().map(l => { const f = findLine(l); return f ? { ...l, price: f.v.price, name: pName(f.p), label: vLabel(f.p, f.v), multi: f.p.variants.length > 1, vat: f.p.vat, device: isDevice(f.p), kg: f.v.kg || 0, pellets: !!f.p.pellets } : null; }).filter(Boolean);
+  return cart().map(l => { const f = findLine(l); return f ? { ...l, price: f.v.price, name: pName(f.p), label: vLabel(f.p, f.v), multi: f.p.variants.length > 1, vat: f.p.vat, device: isDevice(f.p), kg: f.v.kg || 0, pellets: !!f.p.pellets, fuel: isFuel(f.p) } : null; }).filter(Boolean);
 }
 /* Q4: Preise beim Öffnen mit dem Katalog abgleichen */
 function refreshCart() {
@@ -201,7 +202,7 @@ function priceBlock(p, v, big) {
 }
 /* Hinweis auf die Rabatte an der Kasse (Preis selbst bleibt der normale Preis) */
 function discLine(p, v) {
-  const pal = p.pellets && (v.kg || 0) >= (AW.SHOP.firstOrderPalletKg || 900) && AW.SHOP.firstOrderPercent;
+  const pal = isFuel(p) && (v.kg || 0) >= (AW.SHOP.firstOrderPalletKg || 900) && AW.SHOP.firstOrderPercent;
   const vis = visitActive();
   if (!pal && !vis) return '';
   const best = pal && AW.SHOP.firstOrderPercent >= (vis ? AW.SHOP.visitPercent : 0);
@@ -214,7 +215,7 @@ function card(p) {
   const alt2 = all.find(f => f !== ph[0]);
   const visual = ph.length ? `${stage(p, ph[0], pName(p))}${alt2 ? `<span class="alt2">${stage(p, alt2, '')}</span>` : ''}` : noPic(p);
   return `<article class="card">
-    <div class="pic">${visual}${p.brand ? `<span class="brandpill">${esc(p.brand)}</span>` : ''}${p.pellets && AW.SHOP.firstOrderPercent ? `<span class="pdeal">${t('ptag', AW.SHOP.firstOrderPercent)}</span>` : ''}${dots(p)}</div>
+    <div class="pic">${visual}${p.brand ? `<span class="brandpill">${esc(p.brand)}</span>` : ''}${isFuel(p) && AW.SHOP.firstOrderPercent ? `<span class="pdeal">${t('ptag', AW.SHOP.firstOrderPercent)}</span>` : ''}${dots(p)}</div>
     <div class="body"><span class="kind">${esc(kindOf(p))}${p.variants.length > 1 && p.variantLabel === 'Farbe' ? ` · ${t('nColors', p.variants.length)}` : ''}</span>
     <a class="name" href="#produkt-${p.slug}">${esc(pName(p))}</a>${cardRating(p)}${priceBlock(p, v)}${out ? `<span class="out">${t('soldOut')}</span>` : ''}
     <span class="cardfoot">${!out && p.variants.length === 1 ? `<button class="qadd" data-act="qadd" data-slug="${p.slug}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><path d="M14 2v6M11 5h6"/></svg>${t('addCart')}</button>` : `<span class="more">${p.variants.length > 1 ? (p.variantLabel === 'Farbe' ? t('chooseColor') : t('chooseOpt')) : t('view')}</span>`}</span></div>${p.pellets ? `<span class="badge">${t('delivIncl')}</span>` : ''}</article>`;
@@ -386,7 +387,7 @@ V.produkt = slug => {
       <div>
         <span class="small">${esc(kindOf(p))}${p.brand ? ' · ' + esc(p.brand) : ''}</span>
         <h1 style="font-size:clamp(28px,4vw,40px)">${esc(pName(p))}</h1>
-        ${rating(p)}${p.pellets ? pBand(true) : ''}
+        ${rating(p)}${isFuel(p) ? pBand(true) : ''}
         ${priceBlock(p, v, true)}${p.pellets ? `<a class="calclink" href="#rechner">${t('calcTeaserH')} ${ARROW}</a>` : ''}
         ${choose}
         <div class="buy">${st > 0 ? `<div class="qty"><button data-act="qminus" aria-label="${t('qMinus')}">−</button><input id="qty" type="number" inputmode="numeric" min="1" max="${Math.min(99, st)}" value="1" aria-label="${t('quantity')}"><button data-act="qplus" aria-label="${t('qPlus')}">+</button></div>
@@ -425,7 +426,7 @@ V.warenkorb = () => {
         <div class="small">${l.multi ? varLabel(f.p) + ': ' + esc(l.label) + ' · ' : ''}${eur(l.price)} ${t('each')}${f.v.kg ? ' · ' + perKg(f.v) : ''} · ${t('vatShort', l.vat)}</div>
         <div class="qty" style="margin-top:8px"><button data-act="cqty" data-i="${i}" data-d="-1" aria-label="${t('qMinus')}">−</button><input value="${l.qty}" aria-label="${t('quantity')}" readonly><button data-act="cqty" data-i="${i}" data-d="1" aria-label="${t('qPlus')}">+</button></div></div>
       <div class="r"><b>${eur(l.price * l.qty)}</b><button class="link" data-act="cdel" data-i="${i}">${t('remove')}</button></div></div>`; }).join('')}
-      ${lines.some(l => l.pellets) && AW.SHOP.firstOrderPercent ? (discRows(T).some(x => x.kind === 'first') ? `<p class="note ok pbok">${t('pbandOk', AW.SHOP.firstOrderPercent)}</p>` : T.needsPallet ? pBand(true) : '') : ''}
+      ${lines.some(l => l.fuel) && AW.SHOP.firstOrderPercent ? (discRows(T).some(x => x.kind === 'first') ? `<p class="note ok pbok">${t('pbandOk', AW.SHOP.firstOrderPercent)}</p>` : T.needsPallet ? pBand(true) : '') : ''}
       <p class="note" style="margin-top:20px">${t('expHint', eur(AW.SHOP.versandExpress), t('dExp'))}</p>
       ${u || !AW.SHOP.voucherPercent ? '' : `<p class="note" style="margin-top:20px">${t('newHere', AW.SHOP.voucherPercent, AW.SHOP.voucherHours)}</p>`}
     </div>${summary(T)}</div></div>` };
@@ -947,7 +948,7 @@ const F = {
     // Erstbestellungsrabatt: einmal je E-Mail-Adresse und je Lieferadresse (Server prüft endgültig)
     let first;
     if (API) { const r = await api('POST', '/orders/quote', { items: cartLines().map(l => ({ slug: l.slug, v: l.v, qty: l.qty })), email: d.email, adr }); first = r.status === 200 ? !!r.body.first : undefined; }
-    else first = !S.get('orders', []).some(o => o.items.some(i => (BYSLUG[i.slug] || {}).pellets) && (o.email.toLowerCase() === d.email.toLowerCase() || (o.adr.plz === adr.plz && normStreet(o.adr.strasse) === normStreet(adr.strasse))));
+    else first = !S.get('orders', []).some(o => o.items.some(i => isFuel(BYSLUG[i.slug] || {})) && (o.email.toLowerCase() === d.email.toLowerCase() || (o.adr.plz === adr.plz && normStreet(o.adr.strasse) === normStreet(adr.strasse))));
     S.set('checkout', { email: d.email, adr, pay: d.pay || PAYS[0][0], ship: d.ship === 'express' ? 'express' : 'standard', merken: !!d.merken, first }); step = 'pruefen'; rerender(); window.scrollTo(0, 0);
   },
   order(f) {

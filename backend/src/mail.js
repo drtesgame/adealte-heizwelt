@@ -74,7 +74,7 @@ function onlineBlock(lang, o) {
 /* Rabattzeile: seit 30.12.2026 je Art getrennt (15 % auf Granulat, 10 % auf den Rest) */
 function discLabel(lang, x) {
   const pc = x.percent ? ` −${x.percent} %` : '';
-  if (x.kind === 'first') return pick(lang, ['Erste Granulat-Bestellung (auf Granulat)', 'Première commande de granulés (sur les granulés)', 'First pellet order (on pellets)', 'Primer pedido de pellets (en los pellets)']) + pc;
+  if (x.kind === 'first') return pick(lang, ['Erste Bestellung von Granulat oder Briketts', 'Première commande de granulés ou briquettes', 'First pellet or briquette order', 'Primer pedido de pellets o briquetas']) + pc;
   if (x.kind === 'visit') return pick(lang, ['Willkommensrabatt', 'Remise de bienvenue', 'Welcome discount', 'Descuento de bienvenida']) + pc;
   return pick(lang, ['Willkommensgutschein', 'Bon de bienvenue', 'Welcome voucher', 'Cupón de bienvenida']) + pc;
 }

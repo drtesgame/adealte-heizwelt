@@ -87,7 +87,7 @@ process.env.BANK_IBAN = 'DE00 1234 TEST';
     assert.equal(r.status, 201); num1 = r.body.order.num; assert.match(num1, /^AW-\d{4}-00001$/);
     assert.equal(r.body.order.totals.disc, 13982); assert.equal(r.body.order.totals.kind, 'first'); assert.equal(r.body.order.totals.parts.length, 2); assert.equal(r.body.order.payStatus, 'offen');
     assert.ok(r.body.key && r.body.redirect === null);
-    assert.ok(M.outbox.at(-1).html.includes('Widerrufsbelehrung') && M.outbox.at(-1).html.includes('Première commande de granulés (sur les granulés) −15 %'));
+    assert.ok(M.outbox.at(-1).html.includes('Widerrufsbelehrung') && M.outbox.at(-1).html.includes('Première commande de granulés ou briquettes −15 %'));
     assert.ok(M.outbox.at(-1).html.includes('DE00 1234 TEST') && M.outbox.at(-1).html.includes(num1));
     const me = (await A.get('/api/auth/me')).body.me;
     assert.ok(me.voucher.redeemed); assert.equal(me.addresses.length, 1); // Gutschein auf der Heizdecke eingelöst
@@ -322,6 +322,20 @@ process.env.BANK_IBAN = 'DE00 1234 TEST';
     const o = await V.post('/api/orders', { items: dreo, email: 'besuch@test.de', adr: { vorname: 'B', nachname: 'B', strasse: 'Weg 1', plz: '01067', ort: 'Dresden', telefon: '' }, pay: 'Vorkasse per Überweisung' });
     assert.equal(o.status, 201); assert.equal(o.body.order.totals.kind, 'visit');
     assert.ok(M.outbox.at(-1).html.includes('Willkommensrabatt −10 %'));
+  });
+  await step('15 % auch auf Holzbriketts: Palette Briketts genügt, Rabatt auf Granulat und Briketts', async () => {
+    await q(`UPDATE shop_settings SET value='0' WHERE key='visitPercent'`);
+    const B = client(base); const bad = { vorname: 'Bri', nachname: 'Kett', strasse: 'Am Ofen 3', plz: '80331', ort: 'München', telefon: '089123' };
+    const ruf = { slug: 'heizfuxx-ruf-blue-960', v: '960', qty: 1 }, small = { slug: 'heizfuxx-pellets-blue', v: '300', qty: 1 }, dev = { slug: 'dreo-atom-316', v: 'c1', qty: 1 };
+    const t = (await B.post('/api/orders/quote', { items: [ruf, small, dev], email: 'brikett@test.de', adr: bad })).body.totals;
+    // Palette Briketts genügt; 15 % auf Briketts und auch auf die kleine Granulat-Menge, nicht auf das Gerät
+    assert.deepEqual(t.parts, [{ kind: 'first', percent: 15, cents: Math.round(57990 * 0.15) + Math.round(25990 * 0.15) }]);
+    assert.equal(t.needsPallet, false);
+    const o = await B.post('/api/orders', { items: [ruf], email: 'brikett@test.de', adr: bad, pay: 'Vorkasse per Überweisung' });
+    assert.equal(o.status, 201); assert.equal(o.body.order.totals.kind, 'first');
+    assert.ok(M.outbox.at(-1).html.includes('Erste Bestellung von Granulat oder Briketts'));
+    // danach: auch eine Granulat-Palette bekommt keine 15 % mehr (erste Brennstoff-Bestellung war schon)
+    assert.equal((await B.post('/api/orders/quote', { items: [{ slug: 'heizfuxx-pellets-blue', v: '975', qty: 1 }], email: 'brikett@test.de', adr: bad })).body.totals.disc, 0);
   });
   await step('Neue Preise vom 30.12.2026 auch in einer bestehenden Datenbank', async () => {
     await q(`UPDATE product_variants SET price_cents=4200 WHERE product_id=(SELECT id FROM products WHERE slug='dreo-atom-316')`);
