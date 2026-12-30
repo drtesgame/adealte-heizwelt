@@ -5,7 +5,7 @@ window.AW = window.AW || {};
 (function () {
   const LANGS = ['de', 'fr', 'en', 'es'];
   const SITE = 'Adealte Heizwelt';
-  const PAGES = ['rechner', 'kontakt', 'warenkorb', 'kasse', 'bestellt', 'konto', 'passwort-vergessen', 'passwort-neu', 'vertrag-widerrufen'];
+  const PAGES = ['rechner', 'kontakt', 'warenkorb', 'kasse', 'bestellt', 'konto', 'passwort-vergessen', 'passwort-neu', 'vertrag-widerrufen', 'bewerten'];
   const INDEXABLE = ['rechner', 'kontakt'];  // dazu Start, Kategorien, Produkte und Rechtstexte
   const li = l => Math.max(0, LANGS.indexOf(l));
   const pick = (v, l) => Array.isArray(v) ? (v[li(l)] ?? v[0]) : v;
@@ -132,7 +132,7 @@ window.AW = window.AW || {};
     } else if (r === 'rechner') { title = `${I('calcTitle', l)} | ${SITE}`; desc = tt('calcD', l); }
     else if (r === 'kontakt') { title = `${I('contactH', l)} | ${SITE}`; desc = tt('contactD', l); }
     else {
-      const k = { warenkorb: 'cart', kasse: 'checkout', konto: 'account', bestellt: 'thanks', 'passwort-vergessen': 'forgotH', 'passwort-neu': 'newPwH', 'vertrag-widerrufen': 'fWithdraw' }[r];
+      const k = { warenkorb: 'cart', kasse: 'checkout', konto: 'account', bestellt: 'thanks', 'passwort-vergessen': 'forgotH', 'passwort-neu': 'newPwH', 'vertrag-widerrufen': 'fWithdraw', bewerten: 'revFormH' }[r];
       title = `${fallback || I(k, l)} | ${SITE}`; desc = tt('homeD', l);
     }
     out.title = title; out.description = cut(desc, 165);

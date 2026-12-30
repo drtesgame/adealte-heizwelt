@@ -832,3 +832,18 @@ footer .logo .bm-light{display:block}
 .brands li{color:#2a2620}
 .heroticks{color:#3b372f}
 /* fin v43 */
+/* v44: Erstbestellungsrabatt, Vertrauen in der Übersicht, Bewertungen des Shops */
+.promo.first{background:var(--ember,#c63d1c);color:#fff}.promo.first b{color:#fff}
+.firsthint{margin:12px 0 0;font-size:14px}
+.sumtrust{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.sumtrust li{font-size:12.5px;padding:4px 10px;border-radius:999px;background:var(--line)}
+.guesthint{margin:0 0 16px}
+.shoprev{margin-top:48px;margin-bottom:32px}.shoprev h2{margin-bottom:8px}
+.revsum{display:flex;align-items:center;gap:8px;margin:6px 0}
+.revsum .rbar,.shoprev .rbar{position:relative;display:inline-block;width:84px;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.revsum .rbar>span{position:absolute;inset:0 auto 0 0;background:#e0a100;border-radius:4px}
+.revlist{list-style:none;padding:0;margin:16px 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.revpick{display:flex;flex-wrap:wrap;gap:8px 18px}
+.discline{margin:8px 0 0;font-size:14px;font-weight:600;color:var(--ember,#c63d1c)}
+.promo.first .wrap{display:block;text-align:center;line-height:1.45}
+.promo.first [data-countdown]{white-space:nowrap;font-variant-numeric:tabular-nums}

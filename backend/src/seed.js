@@ -42,7 +42,7 @@ async function seed({ reset = false } = {}) {
       // Varianten, die nicht mehr im Katalog stehen, ausblenden (Bestellungen behalten ihren Bezug)
       await c.query('UPDATE product_variants SET active = (code = ANY($2)) WHERE product_id=$1', [pid, p.variants.map(v => v.id)]);
     }
-    const defaults = { versandStandard: AW.SHOP.versandStandard, versandExpress: AW.SHOP.versandExpress, voucherPercent: AW.SHOP.voucherPercent, voucherHours: AW.SHOP.voucherHours };
+    const defaults = { versandStandard: AW.SHOP.versandStandard, versandExpress: AW.SHOP.versandExpress, voucherPercent: AW.SHOP.voucherPercent, voucherHours: AW.SHOP.voucherHours, visitPercent: AW.SHOP.visitPercent ?? 10, visitHours: AW.SHOP.visitHours ?? 12, firstOrderPercent: AW.SHOP.firstOrderPercent ?? 15, firstOrderPalletKg: AW.SHOP.firstOrderPalletKg ?? 900 };
     for (const [k, v] of Object.entries(defaults)) {
       await c.query(`INSERT INTO shop_settings (key, value) VALUES ($1,$2) ON CONFLICT (key) DO ${reset ? 'UPDATE SET value=EXCLUDED.value' : 'NOTHING'}`, [k, JSON.stringify(v)]);
     }

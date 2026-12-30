@@ -28,6 +28,8 @@ const step = (n, f) => f().then(() => console.log('✓', n));
 process.env.BANK_IBAN = 'DE00 1234 TEST';
 (async () => {
   await migrate(); await seed({ reset: true });
+  // Ältere Prüfungen ohne Besuchsrabatt und mit dem früheren 10-%-Gutschein (seit 30.12.2026 standardmäßig aus); eigener Schritt unten
+  await q(`UPDATE shop_settings SET value='0' WHERE key='visitPercent'`); await q(`UPDATE shop_settings SET value='10' WHERE key='voucherPercent'`);
 
   await q('INSERT INTO admins (email, password_hash) VALUES ($1,$2) ON CONFLICT DO NOTHING', ['admin@test.de', await S.hashPassword('admin-passwort-123')]);
   const srv = createApp().listen(0); const base = `http://127.0.0.1:${srv.address().port}`;
@@ -66,37 +68,66 @@ process.env.BANK_IBAN = 'DE00 1234 TEST';
   });
   const adr = { vorname: 'Eva', nachname: 'Test', strasse: 'Hauptstr. 1', plz: '10115', ort: 'Berlin', telefon: '030123' };
   const items = [{ slug: 'holzpellets-palette', v: '990', qty: 2 }, { slug: 'beurer-hd-75-cosy', v: 'c3', qty: 1 }];
-  await step('Angebot mit Gutschein und MwSt. je Satz', async () => {
+  await step('Angebot mit 15 % Erstbestellungsrabatt und MwSt. je Satz', async () => {
     const t = (await A.post('/api/orders/quote', { items })).body.totals;
-    assert.equal(t.sub, 94880); assert.equal(t.disc, 9488); assert.equal(t.ship, 0); assert.equal(t.method, 'standard');
-    assert.equal(t.total, 94880 - 9488);
-    assert.deepEqual(t.vat, { 7: 5292, 19: 718 });
+    // 15 % nur auf die Waren: 7 % und 19 % anteilig nach dem Rabatt
+    assert.equal(t.sub, 94880); assert.equal(t.disc, 14232); assert.equal(t.kind, 'first'); assert.equal(t.ship, 0); assert.equal(t.method, 'standard');
+    assert.equal(t.total, 94880 - 14232);
+    assert.deepEqual(t.vat, { 7: 4998, 19: 679 });
+    assert.equal(Math.round((94880 - 14232 - 5000 * 0.85) * 7 / 107), 4998);
     const e = (await A.post('/api/orders/quote', { items, ship: 'express' })).body.totals;
-    assert.equal(e.ship, 1000); assert.equal(e.method, 'express'); assert.equal(e.total, 94880 - 9488 + 1000);
-    assert.equal(e.vat[7] + e.vat[19], 5292 + 718 + 62 + 8);
+    assert.equal(e.ship, 1000); assert.equal(e.disc, 14232); assert.equal(e.total, 94880 - 14232 + 1000); // Express wird nicht rabattiert
+    assert.deepEqual(e.vat, { 7: 5060, 19: 687 });
   });
-  await step('Bestellung mit Konto: Gutschein einmalig', async () => {
+  await step('Bestellung mit Konto: Erstbestellungsrabatt statt Gutschein, nicht kombinierbar', async () => {
     assert.equal((await A.post('/api/orders', { items, email: 'eva@test.de', adr: { ...adr, telefon: '' }, pay: 'Vorkasse per Überweisung' })).body.error, 'phone');
     assert.equal((await A.post('/api/orders', { items, email: 'eva@test.de', adr, pay: 'Vorkasse per Überweisung', expectedTotal: 1 })).body.error, 'price_changed');
     const r = await A.post('/api/orders', { items, email: 'eva@test.de', adr, pay: 'Vorkasse per Überweisung', saveAddress: true, lang: 'fr' });
     assert.equal(r.status, 201); num1 = r.body.order.num; assert.match(num1, /^AW-\d{4}-00001$/);
-    assert.equal(r.body.order.totals.disc, 9488);
-    assert.ok(M.outbox.at(-1).html.includes('Widerrufsbelehrung'));
+    assert.equal(r.body.order.totals.disc, 14232); assert.equal(r.body.order.totals.kind, 'first'); assert.equal(r.body.order.payStatus, 'offen');
+    assert.ok(r.body.key && r.body.redirect === null);
+    assert.ok(M.outbox.at(-1).html.includes('Widerrufsbelehrung') && M.outbox.at(-1).html.includes('Remise sur la première commande'));
     assert.ok(M.outbox.at(-1).html.includes('DE00 1234 TEST') && M.outbox.at(-1).html.includes(num1));
     const me = (await A.get('/api/auth/me')).body.me;
-    assert.ok(me.voucher.redeemed); assert.equal(me.addresses.length, 1);
-    const r2 = await A.post('/api/orders/quote', { items });
-    assert.equal(r2.body.totals.disc, 0);
+    assert.ok(!me.voucher.redeemed); assert.equal(me.addresses.length, 1); // Gutschein bleibt für eine spätere Bestellung
+    const r2 = (await A.post('/api/orders/quote', { items })).body.totals;
+    assert.equal(r2.disc, 9488); assert.equal(r2.kind, 'voucher'); // zweite Bestellung: nur noch der 10-%-Gutschein
   });
-  await step('Ohne Konto keine Bestellung; Bestand unbegrenzt', async () => {
-    const g = await G.post('/api/orders', { items: [{ slug: 'dreo-atom-316', v: 'c1', qty: 1 }], email: 'gast@test.de', adr, pay: 'Vorkasse per Überweisung' });
-    assert.equal(g.status, 401); assert.equal(g.body.error, 'not_logged_in');
-    assert.equal((await G.post('/api/orders/quote', { items })).status, 200); // Preis ansehen geht ohne Konto
+  await step('Ohne Konto bestellen; Rabatt nur einmal je E-Mail und je Adresse; Bestand unbegrenzt', async () => {
+    assert.deepEqual((await G.get('/api/catalog')).body.settings.paymentMethods, ['Vorkasse per Überweisung']); // ohne Schlüssel nur Überweisung
+    const gadr = { vorname: 'Gina', nachname: 'Gast', strasse: 'Lindenweg 5', plz: '20095', ort: 'Hamburg', telefon: '0401234' };
+    // Rabatt nur mit einer ganzen Palette: ohne Palette oder mit halber Palette nichts
+    const noPal = (await G.post('/api/orders/quote', { items: [{ slug: 'dreo-atom-316', v: 'c1', qty: 1 }], email: 'gast@test.de', adr: gadr })).body;
+    assert.equal(noPal.totals.disc, 0); assert.equal(noPal.totals.needsPallet, true);
+    assert.equal((await G.post('/api/orders/quote', { items: [{ slug: 'hoyer-pellets-990', v: '495', qty: 2 }], email: 'gast@test.de', adr: gadr })).body.totals.disc, 0);
+    const one = [{ slug: 'olimp-premium-975', v: '975', qty: 1 }, { slug: 'dreo-atom-316', v: 'c1', qty: 1 }];
+    const q1 = (await G.post('/api/orders/quote', { items: one, email: 'gast@test.de', adr: gadr })).body;
+    const sub = q1.totals.sub, disc = Math.round(sub * 0.15);
+    assert.equal(q1.first, true); assert.equal(q1.totals.disc, disc); assert.equal(q1.totals.needsPallet, false);
+    // MwSt. nach Rabatt: jeder Satz trägt den Rabatt anteilig
+    const d19 = Math.round(disc * 4200 / sub);
+    assert.equal(q1.totals.vat[19], Math.round((4200 - d19) * 19 / 119)); assert.equal(q1.totals.vat[7], Math.round((sub - 4200 - (disc - d19)) * 7 / 107));
+    const g = await G.post('/api/orders', { items: one, email: 'gast@test.de', adr: gadr, pay: 'Vorkasse per Überweisung', expectedTotal: sub - disc });
+    assert.equal(g.status, 201); assert.equal(g.body.order.totals.disc, disc); assert.equal(g.body.order.totals.kind, 'first');
+    const gnum = g.body.order.num, gkey = g.body.key;
+    // gleiche E-Mail-Adresse, andere Schreibweise: kein zweiter Rabatt
+    assert.equal((await G.post('/api/orders/quote', { items: one, email: 'GAST@test.de', adr: { ...gadr, strasse: 'Anderswo 1' } })).body.first, false);
+    // gleiche Adresse anders geschrieben, neue E-Mail: kein zweiter Rabatt
+    const q3 = (await X.post('/api/orders/quote', { items: one, email: 'zweit@test.de', adr: { ...gadr, strasse: 'lindenweg  5' } })).body;
+    assert.equal(q3.first, false); assert.equal(q3.totals.disc, 0); assert.equal(q3.totals.needsPallet, false);
+    const x = await X.post('/api/orders', { items: one, email: 'zweit@test.de', adr: { ...gadr, strasse: 'Lindenweg 5' }, pay: 'Vorkasse per Überweisung' });
+    assert.equal(x.status, 201); assert.equal(x.body.order.totals.disc, 0);
+    // Gast sieht seine Bestellung nur mit dem Schlüssel
+    assert.equal((await X.post('/api/orders/view', { nr: gnum, k: 'falsch' })).status, 404);
+    const v = await X.post('/api/orders/view', { nr: gnum, k: gkey }); assert.equal(v.status, 200); assert.equal(v.body.order.num, gnum);
+    // Online-Zahlung ohne Schlüssel nicht wählbar
+    assert.equal((await X.post('/api/orders/pay', { nr: gnum, k: gkey, pay: 'PayPal' })).body.error, 'payment_method');
+    assert.equal((await G.post('/api/orders/quote', { items })).status, 200);
     const big = await A.post('/api/orders', { items: [{ slug: 'koenighaus-p-serie-600-w', v: 'c1', qty: 99 }], email: 'eva@test.de', adr, pay: 'Vorkasse per Überweisung' });
     assert.equal(big.status, 201); // unbegrenzter Bestand: 99 Stück gehen immer
     assert.equal((await A.get('/api/catalog')).body.products[0].variants[0].stock, undefined);
     const r = await A.post('/api/orders', { items: [{ slug: 'dreo-atom-316', v: 'c1', qty: 1 }], email: 'eva@test.de', adr, pay: 'Vorkasse per Überweisung' });
-    assert.equal(r.status, 201); num2 = r.body.order.num; assert.match(num2, /-00003$/);
+    assert.equal(r.status, 201); num2 = r.body.order.num; assert.match(num2, /-00005$/);
     assert.equal((await A.post('/api/orders', { items, email: 'eva@test.de', adr, pay: 'Zahlungsart 2' })).body.error, 'payment_method');
   });
   await step('Kundenkonto: Bestellungen, Adressen, Daten, Passwort', async () => {
@@ -136,7 +167,7 @@ process.env.BANK_IBAN = 'DE00 1234 TEST';
     assert.equal((await B.get('/api/admin/orders')).status, 401);
     assert.equal((await A.get('/api/admin/orders')).status, 401); // Kundensitzung reicht nicht
     assert.equal((await B.post('/api/admin/login', { email: 'admin@test.de', pw: 'admin-passwort-123' })).status, 200);
-    assert.equal((await B.get('/api/admin/orders')).body.orders.length, 3);
+    assert.equal((await B.get('/api/admin/orders')).body.orders.length, 5);
     const c1 = await B.patch('/api/admin/orders/' + num1, { status: 'bestaetigt' }); assert.match(c1.body.order.invoice, /^RE-\d{4}-00001$/);
     await B.patch('/api/admin/orders/' + num1, { status: 'versendet' });
     assert.ok(/unterwegs|en route|on its way|camino/.test(M.outbox.at(-1).subject));
@@ -189,6 +220,103 @@ process.env.BANK_IBAN = 'DE00 1234 TEST';
     const js = await fetch(base + '/app.js', { headers: { 'accept-encoding': 'gzip' } });
     assert.equal(js.status, 200); assert.equal(js.headers.get('content-encoding'), 'gzip'); assert.ok((await js.text()).includes('Adealte'));
     assert.equal((await fetch(base + '/img/brand/holz.webp')).status, 200);
+  });
+  await step('Online-Zahlung: Stripe und PayPal (Dienste simuliert), Webhook-Signatur, Wechsel auf Überweisung', async () => {
+    const crypto = require('crypto'); const realFetch = global.fetch; const calls = [];
+    Object.assign(process.env, { STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: 'whsec_test', PAYPAL_CLIENT_ID: 'id', PAYPAL_CLIENT_SECRET: 'sec', PAYPAL_ENV: 'sandbox' });
+    let ppCents = 0;
+    global.fetch = async (url, o = {}) => {
+      const u = String(url); const J = (b, st = 200) => new Response(JSON.stringify(b), { status: st, headers: { 'content-type': 'application/json' } });
+      if (u.startsWith('https://api.stripe.com')) { calls.push(['stripe', u, o.body]); return /sessions$/.test(u) ? J({ id: 'cs_test_1', url: 'https://checkout.stripe.com/c/pay/cs_test_1' }) : J({ payment_status: 'unpaid', status: 'open' }); }
+      if (u.includes('paypal.com/v1/oauth2')) return J({ access_token: 'tok' });
+      if (u.includes('paypal.com/v2/checkout/orders') && u.endsWith('/capture')) return J({ status: 'COMPLETED', purchase_units: [{ payments: { captures: [{ amount: { currency_code: 'EUR', value: (ppCents / 100).toFixed(2) } }] } }] }, 201);
+      if (u.includes('paypal.com/v2/checkout/orders')) { calls.push(['paypal', u, o.body]); ppCents = Math.round(Number(JSON.parse(o.body).purchase_units[0].amount.value) * 100); return J({ id: 'PP' + calls.length, links: [{ rel: 'payer-action', href: 'https://www.sandbox.paypal.com/checkoutnow?token=PP' + calls.length }] }, 201); }
+      return realFetch(url, o);
+    };
+    try {
+      const C = client(base); const cadr = { vorname: 'Karl', nachname: 'Karte', strasse: 'Ringstr. 9', plz: '80331', ort: 'München', telefon: '' };
+      assert.deepEqual((await C.get('/api/catalog')).body.settings.paymentMethods, ['PayPal', 'Kreditkarte', 'Vorkasse per Überweisung']);
+      const one = [{ slug: 'dreo-atom-316', v: 'c1', qty: 1 }];
+      const o = await C.post('/api/orders', { items: one, email: 'karl@test.de', adr: cadr, pay: 'Kreditkarte' });
+      assert.equal(o.status, 201); assert.equal(o.body.redirect, 'https://checkout.stripe.com/c/pay/cs_test_1');
+      assert.ok(/unit_amount%5D=4200/.test(calls[0][2]) && /bestellt%3Fnr%3D/.test(calls[0][2]));
+      assert.ok(!M.outbox.at(-1).html.includes('DE00 1234 TEST')); // keine Bankdaten bei Kartenzahlung
+      const ev = (type, amount) => JSON.stringify({ type, data: { object: { id: 'cs_test_1', payment_status: 'paid', amount_total: amount, currency: 'eur' } } });
+      const hook = async (body, secret = 'whsec_test') => { const t = Math.floor(Date.now() / 1000); const sig = crypto.createHmac('sha256', secret).update(`${t}.${body}`).digest('hex');
+        return realFetch(base + '/api/pay/stripe/webhook', { method: 'POST', headers: { 'content-type': 'application/json', 'stripe-signature': `t=${t},v1=${sig}` }, body }); };
+      assert.equal((await hook(ev('checkout.session.completed', 4200), 'falsch')).status, 400);
+      assert.equal((await hook(ev('checkout.session.completed', 1))).status, 200); // falscher Betrag: nicht bezahlt
+      assert.equal((await C.post('/api/orders/view', { nr: o.body.order.num, k: o.body.key })).body.order.payStatus, 'offen');
+      assert.equal((await hook(ev('checkout.session.completed', 4200))).status, 200);
+      assert.equal((await C.post('/api/orders/view', { nr: o.body.order.num, k: o.body.key })).body.order.payStatus, 'bezahlt');
+      assert.equal((await C.post('/api/orders/pay', { nr: o.body.order.num, k: o.body.key, pay: 'PayPal' })).body.error, 'not_payable');
+      // PayPal: Rückkehr schließt die Zahlung ab
+      const p = await C.post('/api/orders', { items: one, email: 'karl@test.de', adr: cadr, pay: 'PayPal' });
+      assert.match(p.body.redirect, /sandbox\.paypal\.com\/checkoutnow\?token=PP/);
+      const ref = p.body.redirect.split('token=')[1];
+      assert.ok(JSON.parse(calls.at(-1)[2]).payment_source.paypal.experience_context.return_url.startsWith('http://127.0.0.1'));
+      const ret = await realFetch(base + '/api/pay/paypal/return?token=' + ref + '&PayerID=X', { redirect: 'manual' });
+      assert.equal(ret.status, 302); assert.match(ret.headers.get('location'), /\/bestellt\?nr=AW-\d{4}-\d{5}&ok=1$/);
+      assert.equal((await C.post('/api/orders/view', { nr: p.body.order.num, k: p.body.key })).body.order.payStatus, 'bezahlt');
+      // Abbruch bei PayPal, dann Wechsel auf Überweisung
+      const p2 = await C.post('/api/orders', { items: one, email: 'karl@test.de', adr: cadr, pay: 'PayPal' });
+      const can = await realFetch(base + '/api/pay/paypal/cancel?token=' + p2.body.redirect.split('token=')[1], { redirect: 'manual' });
+      assert.match(can.headers.get('location'), /abbruch=1$/);
+      assert.equal((await C.post('/api/orders/view', { nr: p2.body.order.num, k: p2.body.key })).body.order.payStatus, 'abgebrochen');
+      const sw = await C.post('/api/orders/pay', { nr: p2.body.order.num, k: p2.body.key, pay: 'Vorkasse per Überweisung' });
+      assert.equal(sw.status, 200); assert.equal(sw.body.redirect, null); assert.equal(sw.body.order.pay, 'Vorkasse per Überweisung');
+      assert.ok(M.outbox.at(-1).html.includes('DE00 1234 TEST') && M.outbox.at(-1).html.includes(p2.body.order.num));
+    } finally {
+      global.fetch = realFetch;
+      for (const k of ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'PAYPAL_CLIENT_ID', 'PAYPAL_CLIENT_SECRET', 'PAYPAL_ENV']) delete process.env[k];
+    }
+  });
+  await step('Bewertungen nur von Kunden mit Bestellung; Gastbestellungen kommen ins neue Konto', async () => {
+    const B = client(base); await B.post('/api/admin/login', { email: 'admin@test.de', pw: 'admin-passwort-123' });
+    const R = client(base);
+    assert.deepEqual((await R.get('/api/reviews')).body, { count: 0, avg: null, items: [] });
+    const gnum = (await q(`SELECT order_number FROM orders WHERE email='gast@test.de' ORDER BY created_at LIMIT 1`)).rows[0].order_number;
+    assert.equal((await R.post('/api/reviews', { token: 'erfunden', rating: 5 })).status, 404);
+    await B.patch('/api/admin/orders/' + gnum, { status: 'geliefert' });
+    const tok = M.outbox.at(-1).html.match(/review=([\w-]+)/)[1];
+    assert.equal((await R.post('/api/reviews/check', { token: tok })).body.name, 'Gina G.');
+    assert.equal((await R.post('/api/reviews', { token: tok, rating: 9 })).body.error, 'rating');
+    assert.equal((await R.post('/api/reviews', { token: tok, rating: 4, text: 'Schnell geliefert.', lang: 'de' })).status, 201);
+    assert.equal((await R.post('/api/reviews', { token: tok, rating: 5 })).status, 409); // nur eine je Bestellung
+    await B.patch('/api/admin/orders/' + gnum, { status: 'geliefert' }); // kein zweiter Link
+    const list = (await R.get('/api/reviews')).body; assert.equal(list.count, 1); assert.equal(list.avg, 4); assert.equal(list.items[0].name, 'Gina G.');
+    const id = (await B.get('/api/admin/reviews')).body.reviews[0].id;
+    await B.patch('/api/admin/reviews/' + id, { hidden: true }); assert.equal((await R.get('/api/reviews')).body.count, 0);
+    await B.patch('/api/admin/reviews/' + id, { hidden: false });
+    assert.equal((await B.patch('/api/admin/orders/' + gnum + '/payment', { payment_status: 'bezahlt' })).body.order.payStatus, 'bezahlt');
+    // Gast legt danach ein Konto an: nach der Bestätigung der E-Mail stehen seine Bestellungen im Konto
+    const N = client(base);
+    assert.equal((await N.post('/api/auth/register', { anrede: 'Frau', vorname: 'Gina', nachname: 'Gast', email: 'gast@test.de', pw: 'geheim123', ok: true })).status, 201);
+    assert.equal((await N.get('/api/account/orders')).body.orders.length, 0); // vor der Bestätigung nichts
+    await N.post('/api/auth/verify', { token: M.outbox.filter(m => /verify=/.test(m.html)).at(-1).html.match(/verify=([\w-]+)/)[1] });
+    assert.equal((await N.get('/api/account/orders')).body.orders.length, 1);
+  });
+  await step('10 % für 12 Stunden ab dem ersten Besuch (signiertes Cookie), nicht kombinierbar', async () => {
+    await q(`UPDATE shop_settings SET value='10' WHERE key='visitPercent'`);
+    const V = client(base); const dreo = [{ slug: 'dreo-atom-316', v: 'c1', qty: 1 }];
+    const c = (await V.get('/api/catalog')).body; assert.ok(Math.abs(c.visitStart - Date.now()) < 5000); assert.equal(c.settings.visitHours, 12);
+    const t1 = (await V.post('/api/orders/quote', { items: dreo })).body.totals;
+    assert.equal(t1.disc, 420); assert.equal(t1.kind, 'visit'); assert.equal(t1.vat[19], Math.round(3780 * 19 / 119));
+    const first = V.jar.aw_fv; assert.ok(first);
+    await V.get('/api/catalog'); assert.equal(V.jar.aw_fv, first); // zweiter Besuch: Frist läuft weiter, kein Neustart
+    // Palette Granulat bei der ersten Bestellung: 15 % statt 10 %
+    const pal = (await V.post('/api/orders/quote', { items: [{ slug: 'heizfuxx-pellets-blue', v: '975', qty: 1 }], email: 'neu@test.de' })).body.totals;
+    assert.equal(pal.kind, 'first'); assert.equal(pal.disc, Math.round(53090 * 0.15));
+    // nach 12 Stunden: kein Besuchsrabatt mehr
+    const k = await S.fvSecret(); const old = Date.now() - 13 * 3600e3;
+    V.jar.aw_fv = old + '.' + S.fvSign(old, k);
+    assert.equal((await V.post('/api/orders/quote', { items: dreo })).body.totals.disc, 0);
+    // verlängern durch Fälschen geht nicht: falsche Signatur wird nicht angenommen
+    V.jar.aw_fv = Date.now() + '.' + 'x'.repeat(32);
+    await V.get('/api/catalog'); assert.notEqual(V.jar.aw_fv.split('.')[1], 'x'.repeat(32));
+    const o = await V.post('/api/orders', { items: dreo, email: 'besuch@test.de', adr: { vorname: 'B', nachname: 'B', strasse: 'Weg 1', plz: '01067', ort: 'Dresden', telefon: '' }, pay: 'Vorkasse per Überweisung' });
+    assert.equal(o.status, 201); assert.equal(o.body.order.totals.kind, 'visit');
+    assert.ok(M.outbox.at(-1).html.includes('Willkommensrabatt 10 %'));
   });
   await step('Echte Adressen für Suchmaschinen', async () => {
     const r = await fetch(base + '/fr/produkt/dreo-atom-316'); assert.equal(r.status, 200);

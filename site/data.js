@@ -196,8 +196,12 @@ AW.OWNER = {
 AW.SHOP = {
   versandStandard: 0,        // Standardversand in Cent (5–7 Werktage), gilt für die ganze Bestellung
   versandExpress: 1000,      // Expressversand in Cent (2–3 Werktage)
-  voucherPercent: 10,        // Willkommensgutschein
-  voucherHours: 24
+  voucherPercent: 0,         // Willkommensgutschein: seit 30.12.2026 aus (ersetzt durch 10 % für 12 Stunden nach dem ersten Besuch)
+  visitPercent: 10,          // 10 % auf alle Artikel, 12 Stunden ab dem ersten Besuch (Inhaber, 30.12.2026)
+  visitHours: 12,
+  voucherHours: 24,
+  firstOrderPercent: 15,     // Rabatt auf die erste Bestellung (Wunsch des Inhabers, 30.12.2026) …
+  firstOrderPalletKg: 900    // … nur mit mindestens einer ganzen Palette Granulat (ab 900 kg, nur Pellets; halbe Paletten zählen nicht)
 };
 
 /* Stimmungsfotos von Unsplash (Unsplash-Lizenz), direkt von images.unsplash.com eingebunden.
@@ -764,7 +768,7 @@ AW.INFO = {
 /* v36 (29.12.2026): Veröffentlichte Bewertungen Dritter, auf Wunsch des Inhabers.
    Nur Sternwert und Anzahl, gelesen auf der genannten Seite am angegebenen Tag; keine Bewertungstexte übernommen.
    Es sind KEINE Bewertungen dieses Shops: Anzeige mit Quelle, Datum und Hinweis nach § 5b Abs. 3 UWG, nicht in den strukturierten Daten.
-   Artikel ohne gefundene Bewertung bekommen keinen Eintrag. Quellen und Links: site/BEWERTUNGEN.md. */
+   Artikel ohne gefundene Bewertung bekommen keinen Eintrag. Angezeigt wird eine Note erst ab 10 Bewertungen (30.12.2026). Quellen und Links: site/BEWERTUNGEN.md. */
 AW.RATINGS = {
   'beurer-hd-75-cosy': { value: 4.2, count: 9296, source: 'Amazon.de', date: '2026-12-29' },
   'medisana-hu-665': { value: 4.2, count: 26928, source: 'Amazon.de', date: '2026-12-29' },
@@ -772,7 +776,7 @@ AW.RATINGS = {
   'dreo-atom-316': { value: 4.5, count: 12622, source: 'Amazon.de', date: '2026-12-29' },
   'delonghi-radia-s-trrs0920': { value: 4.5, count: 7152, source: 'Amazon.de', date: '2026-12-29' },
   'comfee-mddf-20den7-wf': { value: 4.4, count: 7223, source: 'Amazon.de', date: '2026-12-29' },
-  'heizfuxx-pellets-blue': { value: 4.2, count: 224, source: 'Amazon.de', date: '2026-12-29', note: ['Angebot mit 2 Säcken à 15 kg', 'offre de 2 sacs de 15 kg', 'listing for 2 bags of 15 kg', 'oferta de 2 sacos de 15 kg'] },
+  'heizfuxx-pellets-blue': { value: 4.2, count: 224, source: 'Amazon.de', date: '2026-12-29', note: ['Bewertung für dieselben Pellets im Angebot mit 2 Säcken à 15 kg, nicht für die Palette', 'avis portant sur les mêmes granulés vendus par 2 sacs de 15 kg, pas sur la palette', 'rating for the same pellets sold as 2 bags of 15 kg, not for the pallet', 'valoración de los mismos pellets en la oferta de 2 sacos de 15 kg, no del palé'] },
   'heizfuxx-ruf-blue-960': { value: 4.5, count: 193, source: 'Amazon.de', date: '2026-12-29' },
   'flammingo-holzwolle-anzuender-5kg': { value: 5.0, count: 1, source: 'flammingo.eu', maker: true, date: '2026-12-29' },
   'ks-auftausalz-25kg': { value: 5.0, count: 5, source: 'altruan.de', date: '2026-12-29' }

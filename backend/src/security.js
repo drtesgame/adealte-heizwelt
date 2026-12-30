@@ -76,6 +76,27 @@ async function sessionMiddleware(req, res, next) {
 const requireCustomer = (req, res, next) => req.customerId ? next() : res.status(401).json({ error: 'not_logged_in' });
 const requireAdmin = (req, res, next) => req.adminId ? next() : res.status(401).json({ error: 'admin_login_required' });
 
+/* ---------- Erster Besuch (für 10 % während 12 Stunden, Inhaber 30.12.2026) ----------
+   Zeitpunkt des ersten Besuchs in einem signierten Cookie: der Kunde kann ihn nicht verlängern, und die Frist läuft
+   ehrlich ab dem ersten Besuch (kein Neustart bei jedem Besuch). Schlüssel dauerhaft in shop_settings. */
+let fvKey = null;
+async function fvSecret() {
+  if (fvKey) return fvKey;
+  const r = await q(`INSERT INTO shop_settings (key, value) VALUES ('visitSecret', to_jsonb($1::text)) ON CONFLICT (key) DO UPDATE SET key=EXCLUDED.key RETURNING value`, [newToken()]);
+  fvKey = String(r.rows[0].value); return fvKey;
+}
+const fvSign = (ts, k) => crypto.createHmac('sha256', k).update('fv:' + ts).digest('base64url').slice(0, 32);
+async function firstVisit(req, res, next) {
+  try {
+    const k = await fvSecret(); const raw = (req.cookies || {}).aw_fv || '';
+    const [ts, sig] = raw.split('.'); const n = Number(ts);
+    const ok = n > 1.7e12 && n <= Date.now() + 60e3 && sig && sig.length === 32 && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(fvSign(n, k)));
+    if (ok) req.visitStart = n;
+    else { req.visitStart = Date.now(); setCookie(res, 'aw_fv', req.visitStart + '.' + fvSign(req.visitStart, k), { maxAge: 400 * 86400 }); }
+    next();
+  } catch (e) { next(e); }
+}
+
 /* ---------- CSRF (Double-Submit-Cookie) + Herkunftsprüfung ---------- */
 function csrf(req, res, next) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
@@ -123,4 +144,4 @@ function headers(req, res, next) {
   next();
 }
 
-module.exports = { ipOf, hashPassword, verifyPassword, newToken, sha, code8, parseCookies, setCookie, createSession, destroySession, sessionMiddleware, requireCustomer, requireAdmin, csrf, issueCsrf, limited, headers, PROD };
+module.exports = { firstVisit, fvSign, fvSecret, ipOf, hashPassword, verifyPassword, newToken, sha, code8, parseCookies, setCookie, createSession, destroySession, sessionMiddleware, requireCustomer, requireAdmin, csrf, issueCsrf, limited, headers, PROD };

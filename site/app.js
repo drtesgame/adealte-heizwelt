@@ -28,7 +28,7 @@ async function api(method, path, body) {
   let b = {}; try { b = await r.json(); } catch (e) {}
   return { status: r.status, body: b };
 }
-const ERR = { invalid_login: 'eLogin', exists: 'eExists', email: 'eEmail', name: 'eName', password: 'ePw', terms: 'eOk', rate_limited: 'eRate', phone: 'ePhone', zip: 'eZip', address: 'eAdr', price_changed: 'ePriceChanged', shipping_not_set: 'shipUnset', payment_method: 'ePay', item_unavailable: 'removed', old_password: 'eOldPw', email_taken: 'eMailUsed', invalid_token: 'eToken', items: 'eCartEmpty' };
+const ERR = { not_payable: 'eNotPayable', review_link: 'revLink', review_done: 'revDone', rating: 'revBad', not_found: 'eServer', invalid_login: 'eLogin', exists: 'eExists', email: 'eEmail', name: 'eName', password: 'ePw', terms: 'eOk', rate_limited: 'eRate', phone: 'ePhone', zip: 'eZip', address: 'eAdr', price_changed: 'ePriceChanged', shipping_not_set: 'shipUnset', payment_method: 'ePay', item_unavailable: 'removed', old_password: 'eOldPw', email_taken: 'eMailUsed', invalid_token: 'eToken', items: 'eCartEmpty' };
 
 /* ---------- Sprache ---------- */
 const IDS = AW.LANGS.map(l => l.id);
@@ -76,7 +76,8 @@ function cardRating(p) {
   return `<div class="crate">${stars(r.value)}<b>${nfmt(r.value, 1)}</b><span class="ccount">(${nfmt(r.count)})</span><span class="csrc">${esc(r.source)}</span><span class="sr">${t('rateOf', nfmt(r.value, 1))}, ${r.count === 1 ? t('rateN1') : t('rateN', nfmt(r.count))}, ${esc(r.source)}</span></div>`;
 }
 function rating(p) {
-  const r = (AW.RATINGS || {})[p.slug]; if (!r) return '';
+  // nur Noten mit mindestens 10 Bewertungen zeigen (30.12.2026): wenige Bewertungen sagen zu wenig
+  const r = (AW.RATINGS || {})[p.slug]; if (!r || r.count < 10) return '';
   const from = t(r.maker ? 'rateFromMaker' : 'rateFrom', esc(r.source), dLong(r.date)) + (r.note ? ` (${esc(txt(r.note))})` : '');
   return `<div class="rating">${stars(r.value)}<b>${t('rateOf', nfmt(r.value, 1))}</b><span class="rcount">${r.count === 1 ? t('rateN1') : t('rateN', nfmt(r.count))}</span>
     <span class="rsrc">${from}. ${t('rateNote')}</span></div>`;
@@ -141,10 +142,23 @@ function findLine(l) { const p = BYSLUG[l.slug]; const v = p && p.variants.find(
 const shipFee = m => m === 'express' ? AW.SHOP.versandExpress : AW.SHOP.versandStandard;
 const shipName = m => t(m === 'express' ? 'shipExp' : 'shipStd');
 const shipDays = m => t(m === 'express' ? 'dExp' : 'dStd');
-function totals(lines, u, method = 'standard') {
+/* v44 (30.12.2026): 15 % auf die erste Bestellung, nur mit mindestens einer ganzen Palette (ab 900 kg), nicht mit dem Gutschein kombinierbar.
+   first: true/false = vom Server (bzw. in der Vorschau lokal) geprüft, undefined = noch nicht geprüft (Warenkorb) */
+const hasPallet = lines => lines.some(l => l.pellets && (l.kg || 0) >= (AW.SHOP.firstOrderPalletKg || 900));
+/* 10 % auf alle Artikel, 12 Stunden ab dem ersten Besuch: im Live-Shop vom Server (signiertes Cookie), in der Vorschau im Browser */
+let VISIT = null;
+if (!API) { VISIT = S.get('fv', 0) || Date.now(); S.set('fv', VISIT); }
+const visitEnds = () => VISIT && AW.SHOP.visitPercent ? VISIT + (AW.SHOP.visitHours || 12) * 3600e3 : 0;
+const visitActive = () => Date.now() < visitEnds();
+function discountOf(lines, u, first) {
+  const c = [[first !== false && hasPallet(lines) ? AW.SHOP.firstOrderPercent || 0 : 0, 'first'], [visitActive() ? AW.SHOP.visitPercent || 0 : 0, 'visit'], [voucherActive(u) ? AW.SHOP.voucherPercent : 0, 'voucher']].sort((a, b) => b[0] - a[0])[0];
+  return c[0] ? { percent: c[0], kind: c[1] } : { percent: 0, kind: null };
+}
+const normStreet = s => String(s || '').toLowerCase().replace(/ß/g, 'ss').replace(/strasse|str\./g, 'str').replace(/[^a-z0-9äöü]/g, '');
+function totals(lines, u, method = 'standard', first) {
   const by = {}; let sub = 0, hasDev = false;
   lines.forEach(l => { const g = l.price * l.qty; by[l.vat] = (by[l.vat] || 0) + g; sub += g; if (l.device) hasDev = true; });
-  const disc = voucherActive(u) ? Math.round(sub * AW.SHOP.voucherPercent / 100) : 0;
+  const D = discountOf(lines, u, first); const disc = D.percent ? Math.round(sub * D.percent / 100) : 0;
   const rates = Object.keys(by).map(Number).sort((a, b) => b - a);
   const vat = {}; let rest = disc;
   const net = {};
@@ -152,10 +166,11 @@ function totals(lines, u, method = 'standard') {
   /* Versand: eine Pauschale je Bestellung; MwSt. anteilig nach den Steuersätzen der Waren */
   const m = method === 'express' ? 'express' : 'standard', ship = lines.length ? (shipFee(m) || 0) : 0;
   if (ship) { const base = sub - disc; let left = ship; rates.forEach((r, i) => { const part = i === rates.length - 1 ? left : (base ? Math.round(ship * net[r] / base) : 0); left -= part; vat[r] += Math.round(part * r / (100 + r)); }); }
-  return { sub, disc, ship, method: m, shipKnown: true, hasDev, hasPel: lines.some(l => !l.device), total: sub - disc + ship, vat, code: disc ? u.voucher.code : null };
+  return { sub, disc, ship, method: m, shipKnown: true, hasDev, hasPel: lines.some(l => !l.device), total: sub - disc + ship, vat, code: disc && D.kind === 'voucher' ? u.voucher.code : null, kind: disc ? D.kind : null, percent: D.percent,
+    needsPallet: first !== false && !hasPallet(lines) && !!AW.SHOP.firstOrderPercent, firstPending: first === undefined || first === null };
 }
 function cartLines() {
-  return cart().map(l => { const f = findLine(l); return f ? { ...l, price: f.v.price, name: pName(f.p), label: vLabel(f.p, f.v), multi: f.p.variants.length > 1, vat: f.p.vat, device: isDevice(f.p) } : null; }).filter(Boolean);
+  return cart().map(l => { const f = findLine(l); return f ? { ...l, price: f.v.price, name: pName(f.p), label: vLabel(f.p, f.v), multi: f.p.variants.length > 1, vat: f.p.vat, device: isDevice(f.p), kg: f.v.kg || 0, pellets: !!f.p.pellets } : null; }).filter(Boolean);
 }
 /* Q4: Preise beim Öffnen mit dem Katalog abgleichen */
 function refreshCart() {
@@ -174,7 +189,15 @@ function priceBlock(p, v, big) {
   const base = v.kg ? ` <span class="small">(${perKg(v)})</span>` : '';
   const ship = isFreight(p) ? t('shipPel') : t('shipDev');
   return `<div class="price"${big ? ' style="font-size:30px"' : ''}>${p.from && !big ? t('from') : ''}${eur(v.price)}${base}</div>
-    <div class="small">${t('vatIncl', p.vat)}, ${ship}</div>`;
+    <div class="small">${t('vatIncl', p.vat)}, ${ship}</div>${big ? discLine(p, v) : ''}`;
+}
+/* Hinweis auf die Rabatte an der Kasse (Preis selbst bleibt der normale Preis) */
+function discLine(p, v) {
+  const pal = p.pellets && (v.kg || 0) >= (AW.SHOP.firstOrderPalletKg || 900) && AW.SHOP.firstOrderPercent;
+  const vis = visitActive();
+  if (!pal && !vis) return '';
+  const best = pal && AW.SHOP.firstOrderPercent >= (vis ? AW.SHOP.visitPercent : 0);
+  return `<p class="discline">${best ? t('discPal', AW.SHOP.firstOrderPercent, eur(Math.round(v.price * (100 - AW.SHOP.firstOrderPercent) / 100))) : t('discVisit', AW.SHOP.visitPercent, eur(Math.round(v.price * (100 - AW.SHOP.visitPercent) / 100)), `<span data-countdown="${visitEnds()}">${left(visitEnds())}</span>`)}</p>`;
 }
 function card(p) {
   const v = p.variants.reduce((a, b) => (b.price < a.price ? b : a));
@@ -225,7 +248,9 @@ const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 
 const calcTeaser = () => `<div class="calcteaser"><div><h2>${t('calcTeaserH')}</h2><p>${t('calcTeaserP')}</p></div><a class="btn big" href="#rechner">${t('calcTeaserB')} ${ARROW}</a></div>`;
 V.home = () => {
   const u = me();
-  const promo = voucherActive(u) ? `<div class="promo"><div class="wrap">${t('promo', AW.SHOP.voucherPercent, `<code>${esc(u.voucher.code)}</code>`, `<span data-countdown="${u.voucher.expires}">${left(u.voucher.expires)}</span>`)}</div></div>` : '';
+  const promo = voucherActive(u) ? `<div class="promo"><div class="wrap">${t('promo', AW.SHOP.voucherPercent, `<code>${esc(u.voucher.code)}</code>`, `<span data-countdown="${u.voucher.expires}">${left(u.voucher.expires)}</span>`)}</div></div>`
+    : visitActive() ? `<div class="promo first"><div class="wrap">${t('visitPromo', AW.SHOP.visitPercent, `<span data-countdown="${visitEnds()}">${left(visitEnds())}</span>`, AW.SHOP.firstOrderPercent)}</div></div>`
+    : AW.SHOP.firstOrderPercent ? `<div class="promo first"><div class="wrap">${t('firstPromo', AW.SHOP.firstOrderPercent)}</div></div>` : '';
   const list = AW.PRODUCTS.filter(p => filter === 'alle' || p.cat === filter);
   const heroPicks = ['beurer-hd-75-cosy', 'beurer-fw-20-cosy', 'delonghi-radia-s-trrs0920', 'comfee-mddf-20den7-wf'].map(s => BYSLUG[s]).filter(Boolean);
   const hp = p => { const v = firstPhotoVariant(p), f = photosOf(p, v)[0]; return `<a class="hp" href="#produkt-${p.slug}"><span class="hpimg">${f ? stage(p, f, pName(p)) : noPic(p)}</span><span class="hpcap"><span class="small">${esc(kindOf(p))}</span><b>${esc(pName(p))}</b><span class="hpp">${p.from || new Set(p.variants.map(x => x.price)).size > 1 ? t('from') : ''}${eur(minPrice(p))}</span></span></a>`; };
@@ -238,7 +263,7 @@ V.home = () => {
     <div class="wrap cvwrap"><div class="htext"><span class="eyebrow">${t('eyebrow')}</span><h1 class="hrot" aria-label="${esc(t('heroH'))}"><span class="rw" aria-hidden="true">${t('heroH')}</span></h1>
       <p>${t('heroP')}</p>
       <div class="buy"><a class="btn big" href="#sortiment">${t('heroB1')} ${ARROW}</a><a class="btn ghost big" href="#kategorie-brennstoffe">${t('heroB2')}</a></div>
-      <ul class="heroticks">${['pRet', 'p2t', 'p3t'].map(k => `<li>${ICK}${t(k)}</li>`).join('')}</ul></div></div>
+      <ul class="heroticks">${['pRet', 'p2t', ONLINE().length ? 'p3tAny' : 'p3t'].map(k => `<li>${ICK}${t(k)}</li>`).join('')}</ul></div></div>
   </section>
   <section class="picks"><div class="wrap"><div class="pickbar"><h2>${t('picksH')}</h2><div class="prail">${heroPicks.map(hp).join('')}</div></div></div></section>
   ${trustStrip()}
@@ -267,7 +292,7 @@ V.home = () => {
     <ol class="steps">
       ${[['<circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/>', 's1t', 's1d'], ['<path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/>', 's2t', 's2d'], [I2, 's3t', 's3d']].map(([i, a, b], n) => `<li><span class="si">${icon(i)}</span><span class="sn">${n + 1}</span><h3>${t(a)}</h3><p>${t(b)}</p></li>`).join('')}
     </ol></div></section>
-  ${u ? '' : `<section style="padding-top:0"><div class="wrap"><div class="cta2"><div><span class="ctabig">−${AW.SHOP.voucherPercent} %</span></div><div class="ctxt"><h2>${t('ctaH', AW.SHOP.voucherPercent)}</h2><p>${t('ctaP', AW.SHOP.voucherHours)}</p><a class="btn light" href="#konto">${t('createAcc')} ${ARROW}</a></div></div></div></section>`}` };
+  ${u || !AW.SHOP.voucherPercent ? '' : `<section style="padding-top:0"><div class="wrap"><div class="cta2"><div><span class="ctabig">−${AW.SHOP.voucherPercent} %</span></div><div class="ctxt"><h2>${t('ctaH', AW.SHOP.voucherPercent)}</h2><p>${t('ctaP', AW.SHOP.voucherHours)}</p><a class="btn light" href="#konto">${t('createAcc')} ${ARROW}</a></div></div></div></section>`}` };
 };
 
 V.kategorie = id => {
@@ -292,7 +317,7 @@ const delivCards = () => `<div class="dcards">
   <div class="dcard"><span class="dic">${ico('box')}</span><h3>${t('dvStdT')}</h3><p>${t('dvStdD')}</p><dl><dt>${t('dvFee')}</dt><dd><b>${t('free')}</b></dd><dt>${t('dvTime')}</dt><dd>${t('dStd')}</dd></dl></div>
   <div class="dcard hot"><span class="dic">${ico('clock')}</span><h3>${t('dvExpT')}</h3><p>${t('dvExpD')}</p><dl><dt>${t('dvFee')}</dt><dd><b>${eur(AW.SHOP.versandExpress)}</b></dd><dt>${t('dvTime')}</dt><dd>${t('dExp')}</dd></dl></div>
   <div class="dcard"><span class="dic">${ico('truck')}</span><h3>${t('dv2t')}</h3><p>${t('dv2d')}</p><dl><dt>${t('dvCarrierL')}</dt><dd>${t('dvOwn')}</dd><dt>${t('dvZoneL')}</dt><dd>${t('dvZone')}</dd></dl></div>
-  <div class="dcard"><span class="dic">${ico('bank')}</span><h3>${t('payOnlyT')}</h3><p>${t('payOnlyD')}</p></div>
+  <div class="dcard"><span class="dic">${ico('bank')}</span><h3>${payT()}</h3><p>${payD()}</p></div>
   <div class="dcard"><span class="dic">${ico('back')}</span><h3>${t('dvRetT')}</h3><p>${t('p1t')}. ${t('dvRetFree')}</p><p><a href="#vertrag-widerrufen">${t('fWithdraw')}</a><br><a href="#altgeraete">${t('fWeee')}</a></p></div>
 </div>`;
 const INFO_KEYS = [['use', 'infoUse'], ['box', 'infoBox'], ['energy', 'infoEnergy'], ['care', 'infoCare'], ['safe', 'infoSafe'], ['warr', 'infoWarr']];
@@ -301,9 +326,9 @@ function infoBlock(slug) {
   const li = x => `<li>${ICK}<span>${x == null ? P(t('phSupplier')) : Array.isArray(x) && x.ph ? P(txt(x)) : esc(txt(x))}</span></li>`;
   return `<section class="pinfo" aria-labelledby="pinfoH"><h2 id="pinfoH">${t('infoH')}</h2><div class="pgrid">${INFO_KEYS.filter(([k]) => I[k] && I[k].length).map(([k, h]) => `<div class="pcard"><h3>${t(h)}</h3><ul>${I[k].map(li).join('')}</ul></div>`).join('')}</div><p class="small">${t('infoSrc')}</p></section>`;
 }
-const payNote = () => `<p class="note paynote"><span class="dic">${ico('bank')}</span><span><b>${t('payOnlyT')}</b><br>${t('payOnlyD')}</span></p>`;
+const payNote = () => `<p class="note paynote"><span class="dic">${ico('bank')}</span><span><b>${payT()}</b><br>${payD()}</span></p>`;
 const delivBox = p => `<div class="dbox">
-  <div><span class="dic">${ico('bank')}</span><span><b>${t('dvPay')}</b>${t('payOnlyS')}</span></div>
+  <div><span class="dic">${ico('bank')}</span><span><b>${t('dvPay')}</b>${ONLINE().length ? esc(payList()) : t('payOnlyS')}</span></div>
   <div><span class="dic">${ico('box')}</span><span><b>${t('dvStdT')}</b>${t('free')}, ${t('dStd')}<span class="eta" title="${esc(t('etaNote'))}">${eta('standard')}</span></span></div>
   <div><span class="dic">${ico('clock')}</span><span><b>${t('dvExpT')}</b>${eur(AW.SHOP.versandExpress)}, ${t('dExp')}<span class="eta" title="${esc(t('etaNote'))}">${eta('express')}</span></span></div>
   <div><span class="dic">${ico('truck')}</span><span><b>${t('dvWay')}</b>${isFreight(p) ? t('dvFreight') : isDevice(p) ? t('dvParcel') : t('dvParcelBox')}</span></div>
@@ -314,7 +339,7 @@ function glance(p, v) {
   const facts = [...(AW.HL[p.slug] || []).map(txt)];
   if (p.variantLabel === 'Farbe' && p.variants.length > 1) facts.push(`${kindOf(p)} ${t('allColors', p.variants.length)}`);
   if (v.kg) facts.push(`${kgLabel(v.kg)} · ${perKg(v)}`);
-  const trust = [t('pRet'), p.pellets ? t('p2t') : null, t('p3t')].filter(Boolean);
+  const trust = [t('pRet'), p.pellets ? t('p2t') : null, ONLINE().length ? t('p3tAny') : t('p3t')].filter(Boolean);
   return `<div class="glance"><h2>${t('glance')}</h2><ul>${facts.map(f => `<li>${ICK}<span>${esc(f)}</span></li>`).join('')}</ul>
     <div class="trust">${trust.map(x => `<span>${ICK}${x}</span>`).join('')}</div></div>`;
 }
@@ -394,34 +419,38 @@ V.warenkorb = () => {
         <div class="qty" style="margin-top:8px"><button data-act="cqty" data-i="${i}" data-d="-1" aria-label="${t('qMinus')}">−</button><input value="${l.qty}" aria-label="${t('quantity')}" readonly><button data-act="cqty" data-i="${i}" data-d="1" aria-label="${t('qPlus')}">+</button></div></div>
       <div class="r"><b>${eur(l.price * l.qty)}</b><button class="link" data-act="cdel" data-i="${i}">${t('remove')}</button></div></div>`; }).join('')}
       <p class="note" style="margin-top:20px">${t('expHint', eur(AW.SHOP.versandExpress), t('dExp'))}</p>
-      ${u ? '' : `<p class="note" style="margin-top:20px">${t('newHere', AW.SHOP.voucherPercent, AW.SHOP.voucherHours)}</p>`}
+      ${u || !AW.SHOP.voucherPercent ? '' : `<p class="note" style="margin-top:20px">${t('newHere', AW.SHOP.voucherPercent, AW.SHOP.voucherHours)}</p>`}
     </div>${summary(T)}</div></div>` };
 };
 function vatRows(T, cls) { return Object.keys(T.vat).sort((a, b) => b - a).map(r => `<dt class="${cls}">${t('vatRow', r)}</dt><dd class="${cls}">${eur(T.vat[r])}</dd>`).join(''); }
 function summary(T, btn = true) {
   return `<aside class="sum" aria-label="${t('summary')}"><h2 style="font-size:20px">${t('summary')}</h2><dl>
     <dt>${t('subtotal')}</dt><dd>${eur(T.sub)}</dd>
-    ${T.disc ? `<dt>${t('voucher')} ${esc(T.code)} (−${AW.SHOP.voucherPercent} %)</dt><dd>−${eur(T.disc)}</dd>` : ''}
+    ${T.disc ? `<dt>${T.kind === 'first' ? t('firstDisc', T.percent) + (T.firstPending ? `<br><span class="small">${t('firstPending')}</span>` : '') : T.kind === 'visit' ? t('visitDisc', T.percent) + `<br><span class="small" data-countdown="${visitEnds()}">${left(visitEnds())}</span>` : `${t('voucher')} ${esc(T.code)} (−${T.percent} %)`}</dt><dd>−${eur(T.disc)}</dd>` : ''}
     <dt>${t('shipRow', shipName(T.method))}</dt><dd>${T.ship ? eur(T.ship) : t('free')}</dd>
     <dt class="tot">${t('total')}</dt><dd class="tot">${eur(T.total)}</dd>${vatRows(T, 'vat')}</dl>
-    <p class="small sumpay">${ico('bank')}<span><b>${t('payOnlyT')}.</b> ${t('payOnlyD')}</span></p>
+    ${T.needsPallet ? `<p class="note firsthint">${t('firstNeedPal', AW.SHOP.firstOrderPercent)}</p>` : ''}
+    <p class="small sumpay">${ico('bank')}<span><b>${payT()}.</b> ${payD()}</span></p>
+    <ul class="sumtrust"><li>${t('trStdT')}</li><li>${t('trRetT')}</li><li>${ONLINE().length ? t('paySecure') : t('trVatT')}</li></ul>
     ${btn ? `<a class="btn wide" href="#kasse">${t('toCheckout')}</a>` : ''}</aside>`;
 }
 
 let mode = null; let step = 'adresse';
 const DEMO_PAYS = [['Vorkasse per Überweisung', 'payPre']]; // Inhaber: nur Überweisung (23.12.2026)
 let PAYS = DEMO_PAYS;
-const payLabel = v => { const p = DEMO_PAYS.find(x => x[0] === v); return p ? t(p[1]) : v; };
+const PAY_KEYS = { 'Vorkasse per Überweisung': 'payPre', Kreditkarte: 'payCard', PayPal: 'payPaypal' };
+const payLabel = v => PAY_KEYS[v] ? t(PAY_KEYS[v]) : v;
+/* Online-Zahlarten, die der Server anbietet (nur mit Schlüsseln bei Stripe/PayPal); in der Vorschau keine */
+const ONLINE = () => PAYS.map(x => x[0]).filter(v => v !== 'Vorkasse per Überweisung');
+const payList = () => PAYS.map(x => payLabel(x[0])).join(', ');
+const payT = () => ONLINE().length ? t('payAnyT') : t('payOnlyT');
+const payD = () => ONLINE().length ? t('payAnyD', payList()) : t('payOnlyD');
 V.kasse = () => {
   const lines = cartLines(); const u = me();
   if (!lines.length) return { title: t('checkout'), html: `<div class="wrap empty">${lead(t('cartEmpty'))}<p><a class="btn" href="#start">${t('keepShop')}</a></p></div>` };
-  if (!u) return { title: t('checkout'), html: `<div class="wrap">${lead(t('accNeedH'), t('accNeedP'))}
-    <div class="panes"><div class="panel"><h2>${t('haveAcc')}</h2><p>${t('haveAccP')}</p><button class="btn" data-act="loginFor" data-to="kasse">${t('login')}</button></div>
-    <div class="panel"><h2>${t('newAcc')}</h2><p>${t('withAccP', AW.SHOP.voucherPercent)}</p><button class="btn dark" data-act="loginFor" data-to="kasse" data-reg="1">${t('createAcc')}</button></div></div>
-    ${payNote()}</div>` };
   const pel = lines.some(l => !l.device);
   const ck = S.get('checkout', {}); const a = ck.adr || {};
-  const T = totals(lines, u, ck.ship);
+  const T = totals(lines, u, ck.ship, ck.first);
   const saved = u ? (u.addresses || []) : [];
   const f = (id, label, req = true, extra = '') => `<div><label for="k_${id}">${label}${req ? '' : ` <span class="small">${t('optional')}</span>`}</label><input id="k_${id}" name="${id}" value="${esc(a[id] || '')}" ${req ? 'required' : ''} ${extra}></div>`;
   if (step === 'pruefen' && ck.adr) return { title: t('review'), html: `<div class="wrap">${lead(t('review'))}<div class="two"><div>
@@ -435,7 +464,8 @@ V.kasse = () => {
       <button class="btn wide" type="submit">${t('placeOrder')}</button><div class="err" role="alert"></div></form>
     </div>${summary(T, false)}</div></div>` };
   const curPay = PAYS.some(x => x[0] === ck.pay) ? ck.pay : PAYS[0][0];
-  return { title: t('checkout'), html: `<div class="wrap">${lead(t('checkout'), t('loggedAs', esc(u.email)))}
+  return { title: t('checkout'), html: `<div class="wrap">${lead(t('checkout'), u ? t('loggedAs', esc(u.email)) : t('guestLead'))}
+    ${u ? '' : `<p class="note guesthint">${t('guestHint')} <button class="link" data-act="loginFor" data-to="kasse">${t('login')}</button></p>`}
     <div class="two"><form data-form="adresse" novalidate>
     ${saved.length ? `<fieldset><legend>${t('savedAdr')}</legend>${saved.map((s, i) => `<label class="radio"><input type="radio" name="saved" value="${i}" data-act="useAdr" data-i="${i}"> ${esc(s.vorname)} ${esc(s.nachname)}, ${esc(s.strasse)}, ${esc(s.plz)} ${esc(s.ort)}</label>`).join('')}</fieldset>` : ''}
     <fieldset><legend>${t('contactRow')}</legend><div><label for="k_email">${t('email')}</label><input id="k_email" name="email" type="email" autocomplete="email" value="${esc(ck.email || (u ? u.email : ''))}" required></div>
@@ -462,12 +492,63 @@ V.kasse = () => {
     ${summary(T, false)}</div></div>` };
 };
 
+/* ---------- Bewertungen des Shops (v44): nur Kunden mit Bestellung, per Einmal-Link nach der Lieferung ---------- */
+async function loadReviews() { if (SV.loadingRev) return; SV.loadingRev = true; try { const r = await api('GET', '/reviews'); SV.reviews = r.status === 200 ? r.body : { count: 0, avg: null, items: [] }; } finally { SV.loadingRev = false; } if (curRoute() === 'start') rerender(); }
+const revBar = v => `<span class="rbar" aria-hidden="true"><span style="width:${Math.round(v / 5 * 100)}%"></span></span>`;
+function reviewsSection() {
+  if (API && !SV.reviews) loadReviews();
+  const R = (API && SV.reviews) || { count: 0, avg: null, items: [] };
+  const head = R.count ? `<p class="revsum">${revBar(R.avg)}<b>${t('rateOf', nfmt(R.avg, 1))}</b> <span class="small">${R.count === 1 ? t('rateN1') : t('rateN', nfmt(R.count))}</span></p>` : `<p>${t('revEmpty')}</p>`;
+  const list = R.items.slice(0, 6).map(x => `<li class="panel"><p class="revsum">${revBar(x.rating)}<b>${t('rateOf', x.rating)}</b></p>${x.text ? `<p>${esc(x.text)}</p>` : ''}<p class="small">${esc(x.name)} · ${when(x.date)}</p></li>`).join('');
+  return `<section class="wrap shoprev" aria-labelledby="revh"><h2 id="revh">${t('revH')}</h2>${head}${list ? `<ul class="revlist">${list}</ul>` : ''}<p class="small">${t('revHow')}</p></section>`;
+}
+V.bewerten = () => {
+  const ctx = SV.review || {};
+  if (!API) return { title: t('revFormH'), html: `<div class="wrap" style="max-width:640px">${lead(t('revFormH'))}<p class="note">${t('revPreview')}</p></div>` };
+  if (!SV.reviewToken) return { title: t('revFormH'), html: `<div class="wrap" style="max-width:640px">${lead(t('revFormH'))}<p class="note warn">${t('revLink')}</p></div>` };
+  if (!ctx.checked) { checkReview(); return { title: t('revFormH'), html: `<div class="wrap empty"><p>${t('loading')}</p></div>` }; }
+  if (ctx.done) return { title: t('revFormH'), html: `<div class="wrap" style="max-width:640px">${lead(t('revThanksH'))}<p class="note ok">${t('revThanks')}</p><p><a class="btn" href="#start">${t('keepShop')}</a></p></div>` };
+  if (ctx.error) return { title: t('revFormH'), html: `<div class="wrap" style="max-width:640px">${lead(t('revFormH'))}<p class="note warn">${t(ERR[ctx.error] || 'revLink')}</p></div>` };
+  return { title: t('revFormH'), html: `<div class="wrap" style="max-width:640px">${lead(t('revFormH'), t('revFor', esc(ctx.order)))}
+    <form class="panel" data-form="review" novalidate><fieldset><legend>${t('revRating')}</legend><div class="revpick">${[5, 4, 3, 2, 1].map(n => `<label class="radio"><input type="radio" name="rating" value="${n}" required> ${t('rateOf', n)}</label>`).join('')}</div></fieldset>
+      <label for="rv_t">${t('revText')} <span class="small">${t('optional')}</span></label><textarea id="rv_t" name="text" maxlength="1000" rows="5"></textarea>
+      <p class="small">${t('revShownAs', esc(ctx.name))}</p>
+      <button class="btn wide" type="submit">${t('revSend')}</button><div class="err" role="alert"></div></form></div>` };
+};
+async function checkReview() {
+  if (SV.checkingRev) return; SV.checkingRev = true;
+  const r = await api('POST', '/reviews/check', { token: SV.reviewToken }); SV.checkingRev = false;
+  SV.review = r.status === 200 ? { checked: true, order: r.body.order, name: r.body.name } : { checked: true, error: r.body.error || 'review_link' };
+  if (curRoute() === 'bewerten') rerender();
+}
+
+async function loadLastOrder() {
+  if (SV.loadingLast) return; SV.loadingLast = true;
+  const qp = new URLSearchParams(location.search), ref = S.get('lastRef', null) || {};
+  const nr = qp.get('nr') || ref.num;
+  try {
+    const r = nr ? await api('POST', '/orders/view', { nr, k: ref.num === nr ? ref.key : '', abbruch: qp.get('abbruch') ? 1 : 0 }) : { status: 404 };
+    SV.lastOrder = r.status === 200 ? r.body.order : false;
+  } finally { SV.loadingLast = false; }
+  if (qp.get('nr')) history.replaceState(null, '', PATHS ? href('bestellt') : location.pathname + '#bestellt');
+  if (curRoute() === 'bestellt') rerender();
+}
+function payState(o) {
+  if (!o.payProvider) return '';
+  if (o.payStatus === 'bezahlt') return `<p class="note ok">${t('paidOk', esc(payLabel(o.pay)))}</p>`;
+  return `<div class="panel note warn" style="margin-bottom:16px"><h3 style="margin-top:0">${t('payOpenH')}</h3><p>${t('payOpenP', esc(payLabel(o.pay)))}</p>
+    <div class="buy">${PAYS.map(([v]) => `<button class="btn${v === o.pay ? '' : ' ghost'}" data-act="repay" data-m="${esc(v)}">${v === o.pay ? t('payRetry', esc(payLabel(v))) : esc(payLabel(v))}</button>`).join('')}</div></div>`;
+}
+const accAfter = o => me() ? '' : `<div class="panel" style="margin-top:16px"><h3 style="margin-top:0">${t('accAfterH')}</h3><p>${t('accAfterP', esc(o.email))}</p><button class="btn ghost" data-act="loginFor" data-to="konto" data-reg="1">${t('createAcc')}</button></div>`;
+const homeBase = V.home;
+V.home = () => { const r = homeBase(); return { ...r, html: r.html + reviewsSection() }; };
 V.bestellt = () => {
+  if (API && SV.lastOrder == null) { loadLastOrder(); return { title: t('thanks'), html: `<div class="wrap empty"><p>${t('loading')}</p></div>` }; }
   const o = API ? SV.lastOrder : S.get('orders', []).find(x => x.num === S.get('lastOrder', ''));
   if (!o) return V.notfound();
   return { title: t('thanks'), html: `<div class="wrap">${lead(t('thanks'), `${t('orderNo', esc(o.num))} · ${when(o.date)}`)}
     ${API ? '' : `<p class="note ok">${t('thanksNote')}</p>`}
-    ${payBox(o)}${orderView(o)}<p style="margin-top:20px"><a class="btn" href="#start">${t('keepShop')}</a></p></div>` };
+    ${payState(o)}${payBox(o)}${orderView(o)}${accAfter(o)}<p style="margin-top:20px"><a class="btn" href="#start">${t('keepShop')}</a></p></div>` };
 };
 function payBox(o) {
   if (!/Überweisung/.test(o.pay || '')) return '';
@@ -488,7 +569,7 @@ function orderView(o) {
     ${o.items.map(l => `<tr><td>${itemName(l)}</td><td>${l.qty}</td><td>${l.vat} %</td><td>${eur(l.price * l.qty)}</td></tr>`).join('')}</tbody></table>
     <dl style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;margin-top:12px">
       <dt>${t('subtotal')}</dt><dd ${dd}>${eur(T.sub)}</dd>
-      ${T.disc ? `<dt>${t('voucher')} ${esc(T.code)}</dt><dd ${dd}>−${eur(T.disc)}</dd>` : ''}
+      ${T.disc ? `<dt>${T.kind === 'first' ? t('firstDiscShort') : T.kind === 'visit' ? t('visitDiscShort') : `${t('voucher')} ${esc(T.code || '')}`}</dt><dd ${dd}>−${eur(T.disc)}</dd>` : ''}
       <dt>${t('shipRow', shipName(T.method))}</dt><dd ${dd}>${T.ship ? eur(T.ship) : t('free')}</dd>
       <dt><b>${t('total')}</b></dt><dd ${dd}><b>${eur(T.total)}</b></dd>
       ${Object.keys(T.vat).sort((a, b) => b - a).map(r => `<dt class="small">${t('vatRow', r)}</dt><dd class="small" ${dd}>${eur(T.vat[r])}</dd>`).join('')}
@@ -500,7 +581,7 @@ let tab = 'bestellungen'; let exportOpen = false; let delAsk = false;
 V.konto = () => {
   const u = me();
   const salOpts = sel0 => SAL.map(x => `<option value="${x}" ${sel0 === x ? 'selected' : ''}>${t('sal_' + x)}</option>`).join('');
-  if (!u) return { title: t('accountAria'), html: `<div class="wrap">${lead(t('accountAria'))}${S.get('after', null) === 'kasse' ? `<p class="note ckhint" role="status">${t('accForCk')}</p>` : ''}<div class="panes">
+  if (!u) return { title: t('accountAria'), html: `<div class="wrap">${lead(t('accountAria'))}${S.get('after', null) === 'kasse' ? `<p class="note ckhint" role="status">${t('accForCk')} <a href="#kasse" data-act="guestBack">${t('guestLead')}</a></p>` : ''}<div class="panes">
     <form class="panel" data-form="login" novalidate><h2>${t('login')}</h2>
       <label for="l_email">${t('email')}</label><input id="l_email" name="email" type="email" autocomplete="email" required>
       <label for="l_pw">${t('password')}</label><input id="l_pw" name="pw" type="password" autocomplete="current-password" required>
@@ -726,7 +807,15 @@ const A = {
   },
   cqty(b) { const c = cart(); const l = c[+b.dataset.i]; if (!l) return; const f = findLine(l); const max = Math.min(99, f ? stockOf(f.p, f.v) : 99); l.qty = Math.max(1, Math.min(max, l.qty + +b.dataset.d)); saveCart(c); rerender(); },
   cdel(b) { const c = cart(); c.splice(+b.dataset.i, 1); saveCart(c); rerender(); },
-  shipPick(b) { const ck = S.get('checkout', {}); ck.ship = b.value; S.set('checkout', ck); const sum = document.querySelector('.two .sum'); if (sum) sum.outerHTML = summary(totals(cartLines(), me(), b.value), false); },
+  shipPick(b) { const ck = S.get('checkout', {}); ck.ship = b.value; S.set('checkout', ck); const sum = document.querySelector('.two .sum'); if (sum) sum.outerHTML = summary(totals(cartLines(), me(), b.value, ck.first), false); },
+  async repay(b) {
+    const o = SV.lastOrder, ref = S.get('lastRef', null) || {}; if (!o) return;
+    b.disabled = true; const r = await api('POST', '/orders/pay', { nr: o.num, k: ref.num === o.num ? ref.key : '', pay: b.dataset.m }); b.disabled = false;
+    if (r.status !== 200) return toast(t(ERR[r.body.error] || 'eServer'));
+    if (r.body.redirect) { location.href = r.body.redirect; return; }
+    SV.lastOrder = r.body.order; rerender();
+  },
+  guestBack() { S.del('after'); },
   loginFor(b) { S.set('after', b.dataset.to); S.set('wantReg', b.dataset.reg ? 1 : 0); go('konto'); },
   step(b) { step = b.dataset.s; rerender(); },
   useAdr(b) { const a = me().addresses[+b.dataset.i]; ['vorname', 'nachname', 'strasse', 'plz', 'ort', 'telefon'].forEach(k => { const i = $('#k_' + k); if (i) i.value = a[k] || ''; }); },
@@ -751,10 +840,16 @@ const A = {
 async function loadOrders() { if (SV.loadingOrders) return; SV.loadingOrders = true; try { const r = await api('GET', '/account/orders'); SV.orders = r.body.orders || []; } finally { SV.loadingOrders = false; } if (curRoute() === 'konto') rerender(); }
 const LOCALP = Object.fromEntries(AW.PRODUCTS.map(p => [p.slug, p]));
 async function refreshCatalog() { const r = await api('GET', '/catalog'); if (r.status === 200) { AW.PRODUCTS = r.body.products.map(p => { const L = LOCALP[p.slug] || {}; const keep = o => Object.fromEntries(['cover', 'photoCap', 'freight', 'consumable', 'colorNamesPh', 'bags', 'bagKg', 'packWord', 'pack'].filter(k => o && o[k] !== undefined).map(k => [k, o[k]]));
-      return { ...keep(L), ...p, variants: p.variants.map(v => ({ ...keep((L.variants || []).find(x => x.id === v.id)), ...v })) }; }); AW.SHOP.versandStandard = r.body.settings.versandStandard; AW.SHOP.versandExpress = r.body.settings.versandExpress; AW.SHOP.voucherPercent = r.body.settings.voucherPercent; AW.SHOP.voucherHours = r.body.settings.voucherHours; PAYS = r.body.settings.paymentMethods.map(m => [m, '']); reindex(); } }
+      return { ...keep(L), ...p, variants: p.variants.map(v => ({ ...keep((L.variants || []).find(x => x.id === v.id)), ...v })) }; }); AW.SHOP.versandStandard = r.body.settings.versandStandard; AW.SHOP.versandExpress = r.body.settings.versandExpress; AW.SHOP.voucherPercent = r.body.settings.voucherPercent; AW.SHOP.voucherHours = r.body.settings.voucherHours; ['visitPercent', 'visitHours', 'firstOrderPercent', 'firstOrderPalletKg'].forEach(k => { if (r.body.settings[k] != null) AW.SHOP[k] = r.body.settings[k]; }); if (r.body.visitStart) VISIT = r.body.visitStart + (Date.now() - r.body.now); PAYS = r.body.settings.paymentMethods.map(m => [m, '']); reindex(); } }
 const sErr = (f, r, ...a) => err(f, t(ERR[r.body.error] || 'eServer', ...a));
 /* Server-Varianten der Formulare */
 const SF = {
+  async review(f) {
+    const d = data(f); if (!d.rating) return err(f, t('revBad'));
+    const r = await api('POST', '/reviews', { token: SV.reviewToken, rating: Number(d.rating), text: (d.text || '').trim(), lang: LANG });
+    if (r.status !== 201) return sErr(f, r);
+    SV.review = { ...SV.review, done: true }; SV.reviews = null; rerender(); window.scrollTo(0, 0);
+  },
   async login(f) {
     const d = trimAll(data(f)); const r = await api('POST', '/auth/login', { email: d.email, pw: d.pw });
     if (r.status !== 200) return sErr(f, r);
@@ -775,9 +870,8 @@ const SF = {
   },
   async order(f) {
     const lines = cartLines(); const ck = S.get('checkout', null); const u = me();
-    if (!u) { S.set('after', 'kasse'); go('konto'); return; }
     if (!lines.length || !ck) return err(f, t('eCartEmpty'));
-    const T = totals(lines, u, ck.ship);
+    const T = totals(lines, u, ck.ship, ck.first);
     const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
     const r = await api('POST', '/orders', { items: lines.map(l => ({ slug: l.slug, v: l.v, qty: l.qty })), email: ck.email, adr: ck.adr, pay: ck.pay, ship: T.method, lang: LANG, saveAddress: !!ck.merken, expectedTotal: T.total });
     btn.disabled = false;
@@ -792,7 +886,9 @@ const SF = {
       }
       return sErr(f, r);
     }
+    S.set('lastRef', { num: r.body.order.num, key: r.body.key });
     SV.lastOrder = r.body.order; SV.orders = null; saveCart([]); S.del('checkout'); mode = null; step = 'adresse';
+    if (r.body.redirect) { location.href = r.body.redirect; return; }  // sichere Zahlungsseite von Stripe oder PayPal
     await Promise.all([refreshCatalog(), api('GET', '/auth/me').then(x => { SV.me = x.body.me; })]);
     go('bestellt');
   },
@@ -832,7 +928,7 @@ const F = {
     const to = S.get('after', null); S.del('after'); toast(t('tCreated')); go(to || 'konto');
   },
   forgot(f) { const e = f.querySelector('.err'); e.textContent = t('forgotDone'); e.style.color = 'inherit'; f.reset(); },
-  adresse(f) {
+  async adresse(f) {
     const d = trimAll(data(f)); const pel = cartLines().some(l => !l.device);
     if (!mailOk(d.email)) return err(f, t('eEmail'));
     for (const k of ['vorname', 'nachname', 'strasse', 'ort']) if (!d[k]) return err(f, t('eAdr'));
@@ -840,14 +936,17 @@ const F = {
     if (pel && !d.telefon) return err(f, t('ePhone'));
     const adr = { vorname: d.vorname, nachname: d.nachname, strasse: d.strasse, plz: d.plz, ort: d.ort, land: 'Deutschland', telefon: pel ? d.telefon : '' };
     if (d.merken && !API) updateMe(u => { u.addresses = u.addresses || []; if (!u.addresses.some(a => a.strasse === adr.strasse && a.plz === adr.plz && a.nachname === adr.nachname)) u.addresses.push(adr); });
-    S.set('checkout', { email: d.email, adr, pay: d.pay || PAYS[0][0], ship: d.ship === 'express' ? 'express' : 'standard', merken: !!d.merken }); step = 'pruefen'; rerender(); window.scrollTo(0, 0);
+    // Erstbestellungsrabatt: einmal je E-Mail-Adresse und je Lieferadresse (Server prüft endgültig)
+    let first;
+    if (API) { const r = await api('POST', '/orders/quote', { items: cartLines().map(l => ({ slug: l.slug, v: l.v, qty: l.qty })), email: d.email, adr }); first = r.status === 200 ? !!r.body.first : undefined; }
+    else first = !S.get('orders', []).some(o => o.items.some(i => (BYSLUG[i.slug] || {}).pellets) && (o.email.toLowerCase() === d.email.toLowerCase() || (o.adr.plz === adr.plz && normStreet(o.adr.strasse) === normStreet(adr.strasse))));
+    S.set('checkout', { email: d.email, adr, pay: d.pay || PAYS[0][0], ship: d.ship === 'express' ? 'express' : 'standard', merken: !!d.merken, first }); step = 'pruefen'; rerender(); window.scrollTo(0, 0);
   },
   order(f) {
     const lines = cartLines(); const u = me(); const ck = S.get('checkout', null);
-    if (!u) { S.set('after', 'kasse'); go('konto'); return; }
     if (!lines.length || !ck) return err(f, t('eCartEmpty'));
-    const T = totals(lines, u, ck.ship);
-    if (T.disc) updateMe(x => { x.voucher.redeemed = Date.now(); });
+    const T = totals(lines, u, ck.ship, ck.first);
+    if (T.disc && T.kind === 'voucher') updateMe(x => { x.voucher.redeemed = Date.now(); });
     const seq = S.get('seq', 0) + 1; S.set('seq', seq);
     const num = `AW-${new Date().getFullYear()}-${String(seq).padStart(5, '0')}`;
     const o = { num, date: Date.now(), lang: LANG, userId: u ? u.id : null, email: ck.email, adr: ck.adr, pay: ck.pay, items: lines.map(l => ({ slug: l.slug, v: l.v, name: l.name, label: l.label, qty: l.qty, price: l.price, vat: l.vat })), totals: T, status: 'Eingegangen' };
@@ -1069,13 +1168,13 @@ const TICK_IC = {
 const tIco = () => '';
 function buildTicker() {
   const box = $('.usp .wrap'); if (!box) return;
-  const items = [['', t('pRet')], ['hl', t('tkStd')], ['hl', t('tkExp')], ['hl', t('tkHalf', eur(minPelPrice()))], ['', t('p3t')], ['', `<a href="#rechner">${t('tkCalc')}</a>`], ['hl', t('p2t')]];
+  const items = [...(visitActive() ? [['hl', t('tkVisit', AW.SHOP.visitPercent)]] : []), ['hl', t('tkFirst', AW.SHOP.firstOrderPercent)], ['', t('pRet')], ['hl', t('tkStd')], ['hl', t('tkExp')], ['hl', t('tkHalf', eur(minPelPrice()))], ['', ONLINE().length ? t('p3tAny') : t('p3t')], ['', `<a href="#rechner">${t('tkCalc')}</a>`], ['hl', t('p2t')]];
   const one = items.map(([k, s]) => `<span class="tqi${k ? ' ' + k : ''}"><span>${s}</span></span><span class="tqd" aria-hidden="true"></span>`).join('');
   box.classList.add('tqwrap');
   box.innerHTML = `<div class="tqtrack"><div class="tqset">${one}</div><div class="tqset" aria-hidden="true" inert>${one}</div></div>`;
 }
 const trustStrip = () => {
-  const it = [['box', 'trStdT', 'trStdD'], ['clock', 'trExpT', 'trExpD'], ['back', 'trRetT', 'trRetD'], ['bank', 'trPayT', 'trPayD'], ['truck', 'trPelT', 'trPelD'], ['ok', 'trVatT', 'trVatD']];
+  const it = [['box', 'trStdT', 'trStdD'], ['clock', 'trExpT', 'trExpD'], ['back', 'trRetT', 'trRetD'], ['bank', ONLINE().length ? 'trPayTAny' : 'trPayT', ONLINE().length ? 'trPayDAny' : 'trPayD'], ['truck', 'trPelT', 'trPelD'], ['ok', 'trVatT', 'trVatD']];
   const one = it.map(([k, a, b]) => `<li><span><b>${t(a)}</b><small>${t(b)}</small></span></li>`).join('');
   return `<section class="trstrip" aria-label="${esc(t('trAria'))}"><div class="trtrack"><ul>${one}</ul><ul aria-hidden="true" inert>${one}</ul></div></section>`;
 };
@@ -1125,6 +1224,7 @@ async function boot() {
   await Promise.all([refreshCatalog(), api('GET', '/auth/me').then(r => { SV.me = r.body.me || null; })]);
   const qp = new URLSearchParams(location.search);
   if (qp.get('verify')) { const r = await api('POST', '/auth/verify', { token: qp.get('verify') }); const x = await api('GET', '/auth/me'); SV.me = x.body.me || null; history.replaceState(null, '', PATHS ? href('konto') : location.pathname + '#konto'); setTimeout(() => toast(r.status === 200 ? t('tVerified') : t('eToken')), 300); }
+  if (qp.get('review')) { SV.reviewToken = qp.get('review'); history.replaceState(null, '', PATHS ? href('bewerten') : location.pathname + '#bewerten'); }
   if (qp.get('reset')) { SV.resetToken = qp.get('reset'); history.replaceState(null, '', PATHS ? href('passwort-neu') : location.pathname + '#passwort-neu'); }
   $('#main').removeAttribute('aria-busy');
 }

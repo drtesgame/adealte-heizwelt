@@ -86,3 +86,12 @@ Le guide pas à pas pour le propriétaire est dans le Claude Doc « Mettre Adeal
 - Après la mise en ligne : déclarer `https://votre-domaine/sitemap.xml` dans Google Search Console.
 - Hébergement statique sans ce serveur (Vercel par ex.) : `PUBLIC_URL=https://votre-domaine INDEX=1 npm run build:static -- ../dist`, puis publier `dist/`. Sans back end, comptes et commandes restent simulés dans le navigateur, comme dans l'aperçu.
 - L'aperçu Claude (fichiers de `site/` sans serveur) garde les liens avec « # » : c'est voulu, l'aperçu ne peut pas servir d'autres adresses.
+
+## Commande sans compte, paiements, avis et remises (30.12.2026)
+- **Commande sans compte** : la caisse ne demande plus de compte. La confirmation propose d'en créer un ; après la confirmation de l'adresse e-mail, les commandes passées avec cette adresse rejoignent le compte. Un lien secret (`/bestellt?nr=…`, clé stockée en hash) permet au client de revoir sa commande.
+- **Paiements** (`src/payments.js`, `src/routes/pay.js`) : virement toujours proposé ; carte (Stripe Checkout) si `STRIPE_SECRET_KEY` est défini, PayPal si `PAYPAL_CLIENT_ID` et `PAYPAL_CLIENT_SECRET` le sont. Webhook Stripe : `/api/pay/stripe/webhook`, signature vérifiée avec `STRIPE_WEBHOOK_SECRET`, montant et devise contrôlés. Retour PayPal : capture et contrôle du montant. Colonne `payment_status` (offen, bezahlt, abgebrochen, fehlgeschlagen, erstattet) ; l'admin peut la corriger.
+- **Avis de la boutique** (`src/routes/reviews.js`, table `shop_reviews`) : seulement par le lien envoyé au client quand la commande passe à « geliefert », un avis par commande ; l'admin peut masquer un avis.
+- **Remises** (règles du propriétaire, 30.12.2026), jamais cumulées, la meilleure s'applique, sur les marchandises seulement (livraison exclue), TVA répartie par taux :
+  - `visitPercent` 10 % sur tout pendant `visitHours` 12 h depuis la première visite. L'heure de la première visite est dans un cookie signé `aw_fv` (clé `visitSecret` dans `shop_settings`) : le client ne peut ni la prolonger ni la relancer.
+  - `firstOrderPercent` 15 % sur la première commande de granulés avec au moins une palette entière de granulés (`firstOrderPalletKg` 900 kg). « Première » = aucune commande précédente contenant des granulés avec la même e-mail, la même adresse (rue normalisée + code postal) ou le même compte ; commandes annulées et paiements en ligne abandonnés exclus.
+  - L'ancien bon de bienvenue (`voucherPercent`) est à 0, donc désactivé.

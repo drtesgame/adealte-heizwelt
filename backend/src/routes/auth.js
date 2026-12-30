@@ -69,10 +69,12 @@ r.post('/verify', ah(async (req, res) => {
     if (!k.rows[0]) return null;
     const id = k.rows[0].customer_id;
     await c.query('UPDATE customers SET email_verified_at = COALESCE(email_verified_at, now()) WHERE id=$1', [id]);
+    // Gastbestellungen mit derselben, jetzt bestätigten E-Mail-Adresse ins Konto übernehmen
+    await c.query('UPDATE orders SET customer_id=$1 WHERE customer_id IS NULL AND lower(email)=(SELECT lower(email) FROM customers WHERE id=$1)', [id]);
     // Willkommensgutschein startet mit der Bestätigung (K2, C2) – einmal je Konto
     // … und nur einmal je E-Mail-Adresse: kein neuer Gutschein nach Löschen und Neuanlegen des Kontos (Audit 28.12.2026)
     const claim = await c.query(`INSERT INTO welcome_claims (email_hash) SELECT sha256(convert_to(lower(email), 'UTF8')) FROM customers WHERE id=$1 ON CONFLICT DO NOTHING RETURNING 1`, [id]);
-    if (claim.rows[0]) await c.query(`INSERT INTO coupons (customer_id, code, percent, expires_at) VALUES ($1,$2,$3, now() + ($4 || ' hours')::interval) ON CONFLICT (customer_id) DO NOTHING`,
+    if (claim.rows[0] && set.voucherPercent > 0) await c.query(`INSERT INTO coupons (customer_id, code, percent, expires_at) VALUES ($1,$2,$3, now() + ($4 || ' hours')::interval) ON CONFLICT (customer_id) DO NOTHING`,
       [id, 'WARM-' + S.code8(), set.voucherPercent, String(set.voucherHours)]);
     return id;
   });

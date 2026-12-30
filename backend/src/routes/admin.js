@@ -45,6 +45,12 @@ r.patch('/orders/:num', ah(async (req, res) => {
   });
   if (!out) return bad(res, 'not_found', 404);
   if (status === 'versendet' && out.status !== 'versendet') await M.send({ to: out.email, ...M.shippedMail(out.lang, out.order_number) }).catch(e => console.error('ship mail', e.message));
+  // Nach der Lieferung: Einmal-Link zur Bewertung, nur einmal je Bestellung
+  if (status === 'geliefert' && !out.review_token_hash) {
+    const tok = S.newToken();
+    const set = await q('UPDATE orders SET review_token_hash=$1 WHERE id=$2 AND review_token_hash IS NULL RETURNING id', [S.sha(tok), out.id]);
+    if (set.rows[0]) await M.send({ to: out.email, ...M.reviewMail(out.lang, out.order_number, tok) }).catch(e => console.error('review mail', e.message));
+  }
   const [o] = await ordersFor('o.id=$1', [out.id]);
   res.json({ order: o });
 }));
@@ -53,17 +59,31 @@ r.patch('/orders/:num', ah(async (req, res) => {
 r.get('/orders.csv', ah(async (req, res) => {
   const st = STATUSES.includes(req.query.status) ? req.query.status : null;
   const rows = (await q(`SELECT o.order_number, o.invoice_number, to_char(o.created_at AT TIME ZONE 'Europe/Berlin', 'DD.MM.YYYY HH24:MI') AS datum, o.status, o.email,
-      o.ship_first_name, o.ship_last_name, o.ship_street, o.ship_zip, o.ship_city, o.ship_phone, o.payment_method, o.shipping_method, o.shipping_cents, o.total_cents,
+      o.ship_first_name, o.ship_last_name, o.ship_street, o.ship_zip, o.ship_city, o.ship_phone, o.payment_method, o.payment_status, o.shipping_method, o.shipping_cents, o.total_cents,
       i.sku, i.name, i.variant_label, i.qty, i.unit_price_cents, i.vat_rate
     FROM orders o JOIN order_items i ON i.order_id=o.id ${st ? 'WHERE o.status=$1' : ''} ORDER BY o.created_at, i.id`, st ? [st] : [])).rows;
-  const head = ['Bestellnummer', 'Rechnungsnummer', 'Datum', 'Status', 'E-Mail', 'Vorname', 'Nachname', 'Straße', 'PLZ', 'Ort', 'Telefon', 'Zahlungsart', 'Versandart', 'Versand EUR', 'Gesamt EUR', 'Artikelnummer', 'Artikel', 'Variante', 'Menge', 'Einzelpreis EUR', 'MwSt %'];
+  const head = ['Bestellnummer', 'Rechnungsnummer', 'Datum', 'Status', 'E-Mail', 'Vorname', 'Nachname', 'Straße', 'PLZ', 'Ort', 'Telefon', 'Zahlungsart', 'Zahlung', 'Versandart', 'Versand EUR', 'Gesamt EUR', 'Artikelnummer', 'Artikel', 'Variante', 'Menge', 'Einzelpreis EUR', 'MwSt %'];
   const cell = v => { const s = v == null ? '' : String(v); return /[;"\n]/.test(s) || /^[=+\-@]/.test(s) ? '"' + (/^[=+\-@]/.test(s) ? "'" : '') + s.replace(/"/g, '""') + '"' : s; };
   const money = c => (c / 100).toFixed(2).replace('.', ',');
-  const lines = rows.map(r0 => [r0.order_number, r0.invoice_number, r0.datum, r0.status, r0.email, r0.ship_first_name, r0.ship_last_name, r0.ship_street, r0.ship_zip, r0.ship_city, r0.ship_phone, r0.payment_method, r0.shipping_method === 'express' ? 'Express' : 'Standard', money(r0.shipping_cents), money(r0.total_cents), r0.sku, r0.name, r0.variant_label, r0.qty, money(r0.unit_price_cents), r0.vat_rate].map(cell).join(';'));
+  const lines = rows.map(r0 => [r0.order_number, r0.invoice_number, r0.datum, r0.status, r0.email, r0.ship_first_name, r0.ship_last_name, r0.ship_street, r0.ship_zip, r0.ship_city, r0.ship_phone, r0.payment_method, r0.payment_status, r0.shipping_method === 'express' ? 'Express' : 'Standard', money(r0.shipping_cents), money(r0.total_cents), r0.sku, r0.name, r0.variant_label, r0.qty, money(r0.unit_price_cents), r0.vat_rate].map(cell).join(';'));
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="bestellungen.csv"');
   res.send('\uFEFF' + [head.join(';'), ...lines].join('\r\n'));
 }));
+
+/* Zahlungseingang (Überweisung) bestätigen oder Erstattung vermerken */
+r.patch('/orders/:num/payment', ah(async (req, res) => {
+  const st = str(req.body?.payment_status, 20);
+  if (!['offen', 'bezahlt', 'erstattet'].includes(st)) return bad(res, 'payment_status');
+  const u = await q(`UPDATE orders SET payment_status=$1, paid_at = CASE WHEN $1='bezahlt' THEN COALESCE(paid_at, now()) ELSE paid_at END WHERE order_number=$2 RETURNING id`, [st, req.params.num]);
+  if (!u.rows[0]) return bad(res, 'not_found', 404);
+  const [o] = await ordersFor('o.id=$1', [u.rows[0].id]);
+  res.json({ order: o });
+}));
+
+/* Bewertungen: alle ansehen; nur rechtswidrige Inhalte ausblenden (nicht schlechte Noten) */
+r.get('/reviews', ah(async (req, res) => res.json({ reviews: (await q('SELECT s.*, o.order_number FROM shop_reviews s LEFT JOIN orders o ON o.id=s.order_id ORDER BY s.created_at DESC LIMIT 500')).rows })));
+r.patch('/reviews/:id', ah(async (req, res) => { await q('UPDATE shop_reviews SET hidden=$1 WHERE id=$2', [!!req.body?.hidden, Number(req.params.id)]); res.json({ ok: true }); }));
 
 r.get('/variants', ah(async (req, res) => {
   const v = await q(`SELECT v.id, v.sku, v.code, v.label->>'de' AS label, v.price_cents, v.active, p.slug, p.name->>'de' AS product, p.vat_rate

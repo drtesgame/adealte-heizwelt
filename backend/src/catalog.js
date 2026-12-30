@@ -7,7 +7,7 @@ const arr = o => LANGS.map(l => (o || {})[l] ?? (o || {}).de ?? '');
 async function settings() {
   const r = await q('SELECT key, value FROM shop_settings');
   const s = Object.fromEntries(r.rows.map(x => [x.key, x.value]));
-  return { versandStandard: s.versandStandard ?? 0, versandExpress: s.versandExpress ?? 1000, voucherPercent: s.voucherPercent ?? 10, voucherHours: s.voucherHours ?? 24 };
+  return { versandStandard: s.versandStandard ?? 0, versandExpress: s.versandExpress ?? 1000, voucherPercent: s.voucherPercent ?? 0, voucherHours: s.voucherHours ?? 24, visitPercent: s.visitPercent ?? 10, visitHours: s.visitHours ?? 12, firstOrderPercent: s.firstOrderPercent ?? 15, firstOrderPalletKg: s.firstOrderPalletKg ?? 900 };
 }
 
 async function catalog() {

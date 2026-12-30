@@ -17,7 +17,7 @@ r.get('/csrf', (req, res) => res.json({ token: S.issueCsrf(req, res) }));
 
 r.get('/catalog', ah(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ products: await catalog(), settings: { ...(await settings()), paymentMethods: PAYMENTS() } });
+  res.json({ products: await catalog(), settings: { ...(await settings()), paymentMethods: PAYMENTS() }, visitStart: req.visitStart, now: Date.now() });
 }));
 
 r.post('/contact', ah(async (req, res) => {
