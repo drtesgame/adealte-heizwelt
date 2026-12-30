@@ -23,7 +23,7 @@
   const now = Date.now();
   const ITEMS = [['Olimp Premium Holzpellets, Palette', '975 kg', 26500, 1], ['Dreo Atom 316', 'Schwarz', 4489, 1], ['De\'Longhi Radia S', 'Standard', 9289, 2], ['Heizfuxx RUF Briketts, Palette', '960 kg', 57990, 1]];
   const ORDERS = PEOPLE.map((p, i) => ({ num: 'AW-2026-0' + (1040 + i), invoice: i < 3 ? 'RE-2026-0' + (900 + i) : null, date: now - (i + 1) * 9 * 3600e3, status: ['bestaetigt', 'versendet', 'eingegangen', 'geliefert', 'eingegangen'][i], email: p[2],
-    adr: { vorname: p[0], nachname: p[1], strasse: 'Beispielweg ' + (i + 3), plz: p[4], ort: p[5], telefon: p[3] }, pay: 'Vorkasse per Überweisung',
+    adr: { vorname: p[0], nachname: p[1], strasse: 'Beispielweg ' + (i + 3), plz: p[4], ort: p[5], telefon: p[3] }, pay: 'Vorkasse per Überweisung', payStatus: [0, 1, 3].includes(i) ? 'bezahlt' : 'offen',
     items: [ITEMS[i % 4]].map(x => ({ name: x[0], label: x[1], qty: x[3], price: x[2], vat: /Pellets|Briketts/.test(x[0]) ? 7 : 19, sku: 'DEMO-' + i })),
     totals: { sub: ITEMS[i % 4][2] * ITEMS[i % 4][3], disc: 0, ship: 0, total: ITEMS[i % 4][2] * ITEMS[i % 4][3], vat: { 19: 1000 } } }));
   const MSGS = {
@@ -37,6 +37,7 @@
     const [p, qs] = path.split('?'); const Q = new URLSearchParams(qs || '');
     if (p === '/csrf') return ok({ token: 'demo' });
     if (p === '/admin/me') return ok({ admin: true });
+    if (p === '/admin/todo') return ok({ messages: 1, toPay: 2, toShip: 1, withdrawals: 0, contact: 1, carts: 1 });
     if (p === '/admin/stats') {
       const ds = daysBetween(Q.get('from'), Q.get('to')).filter(d => DAY[d]);
       const keys = ['visitors', 'views', 'checkouts', 'orders', 'ordersCents', 'paid', 'paidCents', 'signups'];

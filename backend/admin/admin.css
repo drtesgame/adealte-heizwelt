@@ -38,3 +38,9 @@ label{display:block;font-weight:600;margin:10px 0 4px}
 button.ghost2{background:#fff;color:var(--ink);border:1px solid var(--line)}
 button[aria-pressed=true]:not(nav button){background:var(--ink);color:#fff}
 textarea{font:inherit}
+.intro{background:#fff;border-left:4px solid var(--blue);border-radius:10px;padding:10px 14px;margin:0 0 14px;font-size:14px}
+.todo{list-style:none;padding:0;margin:0}.todo li{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)}.todo li:last-child{border-bottom:0}.todo li span{flex:1;min-width:200px}
+.steps{display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:12px 0}.steps li{border:1px solid var(--line);border-radius:99px;padding:4px 12px;font-size:13px;background:#fff}.steps li.ok{background:#dcfce7;border-color:#bbf7d0;color:var(--ok)}
+button.go{background:var(--ok)}
+.btn.ghost2{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}

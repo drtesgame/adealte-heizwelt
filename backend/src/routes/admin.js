@@ -113,6 +113,22 @@ r.use('/', require('./adminCustomers'));
 // Nachrichten zu Bestellungen (mit Überweisungsbelegen)
 r.use('/', require('./messages').admin);
 
+/* Accueil: was heute zu tun ist (Zähler), für die Liste „À faire“ */
+r.get('/todo', ah(async (req, res) => {
+  const one = async (sql, p = []) => (await q(sql, p)).rows[0].n;
+  const open = `status NOT IN ('storniert', 'erstattet', 'widerrufen')`;
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({
+    messages: await one(`SELECT count(*)::int n FROM order_messages WHERE sender = 'customer' AND read_at IS NULL`),
+    toPay: await one(`SELECT count(*)::int n FROM orders WHERE payment_status = 'offen' AND ${open}`),
+    toShip: await one(`SELECT count(*)::int n FROM orders WHERE payment_status = 'bezahlt' AND status IN ('eingegangen', 'bestaetigt')`),
+    withdrawals: await one(`SELECT count(*)::int n FROM withdrawals w LEFT JOIN orders o ON o.id = w.order_id WHERE w.created_at > now() - interval '60 days' AND (o.id IS NULL OR o.status <> 'widerrufen')`),
+    contact: await one(`SELECT count(*)::int n FROM contact_messages WHERE handled_at IS NULL`),
+    carts: await one(`SELECT count(*)::int n FROM carts k WHERE k.consent AND k.reminded_at IS NULL AND k.ordered_at IS NULL AND k.updated_at < now() - interval '30 minutes'
+      AND NOT EXISTS (SELECT 1 FROM reminder_optout o WHERE o.email = lower(k.email))`)
+  });
+}));
+
 /* Tableau de bord: Besucher, Herkunft, Kasse, Bestellungen, Zahlungen, Konten je Tag (Berliner Zeit) */
 r.get('/stats', ah(async (req, res) => {
   const ok = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && !isNaN(Date.parse(v));

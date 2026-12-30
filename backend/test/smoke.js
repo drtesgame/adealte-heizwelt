@@ -358,6 +358,9 @@ process.env.BANK_IBAN = 'DE00 1234 TEST';
     assert.equal((await B.get('/api/admin/stats')).body.totals.paid, paid0 + 1);
     assert.equal((await B.get('/api/admin/stats?from=2026-01-01&to=2028-01-01')).status, 400); // höchstens 366 Tage
     assert.equal((await client(base).get('/api/admin/stats')).status, 401);
+    const td = (await B.get('/api/admin/todo')).body; // Accueil: Liste „À faire“
+    assert.ok(['messages', 'toPay', 'toShip', 'withdrawals', 'contact', 'carts'].every(k => Number.isInteger(td[k])) && td.toPay >= 1);
+    assert.equal((await client(base).get('/api/admin/todo')).status, 401);
     // Hashwerte und Zufallswerte vergangener Tage werden gelöscht
     await q(`INSERT INTO stat_seen (day, kind, h) VALUES (current_date - 3, 'visit', '\\x00')`);
     await require('../src/jobs').purge();
