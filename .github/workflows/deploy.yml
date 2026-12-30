@@ -1,0 +1,41 @@
+# Bringt Adealte Heizwelt auf Cloudflare Workers (kostenloses Angebot).
+# Läuft bei jedem Push auf main und auf Knopfdruck (Actions > Deploy > Run workflow).
+# Braucht zwei Repository-Secrets: CLOUDFLARE_API_TOKEN und CLOUDFLARE_ACCOUNT_ID.
+# Die Secrets des Shops (DATABASE_URL, BANK_IBAN …) stehen im Cloudflare-Dashboard, nicht hier.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Abhängigkeiten
+        run: npm ci
+      - name: Auf Cloudflare hochladen
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "Secrets CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID fehlen noch – nichts hochgeladen."
+            exit 0
+          fi
+          npx wrangler deploy
