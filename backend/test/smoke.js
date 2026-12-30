@@ -122,7 +122,7 @@ process.env.BANK_IBAN = 'DE00 1234 TEST';
     assert.equal((await X.post('/api/orders/view', { nr: gnum, k: 'falsch' })).status, 404);
     const v = await X.post('/api/orders/view', { nr: gnum, k: gkey }); assert.equal(v.status, 200); assert.equal(v.body.order.num, gnum);
     // Online-Zahlung ohne Schlüssel nicht wählbar
-    assert.equal((await X.post('/api/orders/pay', { nr: gnum, k: gkey, pay: 'PayPal' })).body.error, 'payment_method');
+    assert.equal((await X.post('/api/orders/pay', { nr: gnum, k: gkey, pay: 'PayPal' })).status, 404); // Zahlungsart wechseln gibt es nicht mehr (nur Vorkasse)
     assert.equal((await G.post('/api/orders/quote', { items })).status, 200);
     const big = await A.post('/api/orders', { items: [{ slug: 'koenighaus-p-serie-600-w', v: 'c1', qty: 99 }], email: 'eva@test.de', adr, pay: 'Vorkasse per Überweisung' });
     assert.equal(big.status, 201); // unbegrenzter Bestand: 99 Stück gehen immer
@@ -222,55 +222,16 @@ process.env.BANK_IBAN = 'DE00 1234 TEST';
     assert.equal(js.status, 200); assert.equal(js.headers.get('content-encoding'), 'gzip'); assert.ok((await js.text()).includes('Adealte'));
     assert.equal((await fetch(base + '/img/brand/holz.webp')).status, 200);
   });
-  await step('Online-Zahlung: Stripe und PayPal (Dienste simuliert), Webhook-Signatur, Wechsel auf Überweisung', async () => {
-    const crypto = require('crypto'); const realFetch = global.fetch; const calls = [];
-    Object.assign(process.env, { STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: 'whsec_test', PAYPAL_CLIENT_ID: 'id', PAYPAL_CLIENT_SECRET: 'sec', PAYPAL_ENV: 'sandbox' });
-    let ppCents = 0;
-    global.fetch = async (url, o = {}) => {
-      const u = String(url); const J = (b, st = 200) => new Response(JSON.stringify(b), { status: st, headers: { 'content-type': 'application/json' } });
-      if (u.startsWith('https://api.stripe.com')) { calls.push(['stripe', u, o.body]); return /sessions$/.test(u) ? J({ id: 'cs_test_1', url: 'https://checkout.stripe.com/c/pay/cs_test_1' }) : J({ payment_status: 'unpaid', status: 'open' }); }
-      if (u.includes('paypal.com/v1/oauth2')) return J({ access_token: 'tok' });
-      if (u.includes('paypal.com/v2/checkout/orders') && u.endsWith('/capture')) return J({ status: 'COMPLETED', purchase_units: [{ payments: { captures: [{ amount: { currency_code: 'EUR', value: (ppCents / 100).toFixed(2) } }] } }] }, 201);
-      if (u.includes('paypal.com/v2/checkout/orders')) { calls.push(['paypal', u, o.body]); ppCents = Math.round(Number(JSON.parse(o.body).purchase_units[0].amount.value) * 100); return J({ id: 'PP' + calls.length, links: [{ rel: 'payer-action', href: 'https://www.sandbox.paypal.com/checkoutnow?token=PP' + calls.length }] }, 201); }
-      return realFetch(url, o);
-    };
-    try {
-      const C = client(base); const cadr = { vorname: 'Karl', nachname: 'Karte', strasse: 'Ringstr. 9', plz: '80331', ort: 'München', telefon: '' };
-      assert.deepEqual((await C.get('/api/catalog')).body.settings.paymentMethods, ['PayPal', 'Kreditkarte', 'Vorkasse per Überweisung']);
-      const one = [{ slug: 'dreo-atom-316', v: 'c1', qty: 1 }];
-      const o = await C.post('/api/orders', { items: one, email: 'karl@test.de', adr: cadr, pay: 'Kreditkarte' });
-      assert.equal(o.status, 201); assert.equal(o.body.redirect, 'https://checkout.stripe.com/c/pay/cs_test_1');
-      assert.ok(/unit_amount%5D=4489/.test(calls[0][2]) && /bestellt%3Fnr%3D/.test(calls[0][2]));
-      assert.ok(!M.outbox.at(-1).html.includes('DE00 1234 TEST')); // keine Bankdaten bei Kartenzahlung
-      const ev = (type, amount) => JSON.stringify({ type, data: { object: { id: 'cs_test_1', payment_status: 'paid', amount_total: amount, currency: 'eur' } } });
-      const hook = async (body, secret = 'whsec_test') => { const t = Math.floor(Date.now() / 1000); const sig = crypto.createHmac('sha256', secret).update(`${t}.${body}`).digest('hex');
-        return realFetch(base + '/api/pay/stripe/webhook', { method: 'POST', headers: { 'content-type': 'application/json', 'stripe-signature': `t=${t},v1=${sig}` }, body }); };
-      assert.equal((await hook(ev('checkout.session.completed', 4489), 'falsch')).status, 400);
-      assert.equal((await hook(ev('checkout.session.completed', 1))).status, 200); // falscher Betrag: nicht bezahlt
-      assert.equal((await C.post('/api/orders/view', { nr: o.body.order.num, k: o.body.key })).body.order.payStatus, 'offen');
-      assert.equal((await hook(ev('checkout.session.completed', 4489))).status, 200);
-      assert.equal((await C.post('/api/orders/view', { nr: o.body.order.num, k: o.body.key })).body.order.payStatus, 'bezahlt');
-      assert.equal((await C.post('/api/orders/pay', { nr: o.body.order.num, k: o.body.key, pay: 'PayPal' })).body.error, 'not_payable');
-      // PayPal: Rückkehr schließt die Zahlung ab
-      const p = await C.post('/api/orders', { items: one, email: 'karl@test.de', adr: cadr, pay: 'PayPal' });
-      assert.match(p.body.redirect, /sandbox\.paypal\.com\/checkoutnow\?token=PP/);
-      const ref = p.body.redirect.split('token=')[1];
-      assert.ok(JSON.parse(calls.at(-1)[2]).payment_source.paypal.experience_context.return_url.startsWith('http://127.0.0.1'));
-      const ret = await realFetch(base + '/api/pay/paypal/return?token=' + ref + '&PayerID=X', { redirect: 'manual' });
-      assert.equal(ret.status, 302); assert.match(ret.headers.get('location'), /\/bestellt\?nr=AW-\d{4}-\d{5}&ok=1$/);
-      assert.equal((await C.post('/api/orders/view', { nr: p.body.order.num, k: p.body.key })).body.order.payStatus, 'bezahlt');
-      // Abbruch bei PayPal, dann Wechsel auf Überweisung
-      const p2 = await C.post('/api/orders', { items: one, email: 'karl@test.de', adr: cadr, pay: 'PayPal' });
-      const can = await realFetch(base + '/api/pay/paypal/cancel?token=' + p2.body.redirect.split('token=')[1], { redirect: 'manual' });
-      assert.match(can.headers.get('location'), /abbruch=1$/);
-      assert.equal((await C.post('/api/orders/view', { nr: p2.body.order.num, k: p2.body.key })).body.order.payStatus, 'abgebrochen');
-      const sw = await C.post('/api/orders/pay', { nr: p2.body.order.num, k: p2.body.key, pay: 'Vorkasse per Überweisung' });
-      assert.equal(sw.status, 200); assert.equal(sw.body.redirect, null); assert.equal(sw.body.order.pay, 'Vorkasse per Überweisung');
-      assert.ok(M.outbox.at(-1).html.includes('DE00 1234 TEST') && M.outbox.at(-1).html.includes(p2.body.order.num));
-    } finally {
-      global.fetch = realFetch;
-      for (const k of ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'PAYPAL_CLIENT_ID', 'PAYPAL_CLIENT_SECRET', 'PAYPAL_ENV']) delete process.env[k];
-    }
+  await step('Nur Vorkasse: keine Karte, kein PayPal, auch mit Schlüsseln', async () => {
+    process.env.STRIPE_SECRET_KEY = 'sk_test_x'; process.env.PAYPAL_CLIENT_ID = 'x'; process.env.PAYPAL_CLIENT_SECRET = 'y';
+    const C = client(base);
+    assert.deepEqual((await C.get('/api/catalog')).body.settings.paymentMethods, ['Vorkasse per Überweisung']);
+    const cadr = { vorname: 'Kai', nachname: 'Karte', strasse: 'Weg 9', plz: '50667', ort: 'Köln', telefon: '' };
+    for (const pay of ['Kreditkarte', 'PayPal']) assert.equal((await C.post('/api/orders', { items: [{ slug: 'dreo-atom-316', v: 'c1', qty: 1 }], email: 'kai@test.de', adr: cadr, pay })).body.error, 'payment_method');
+    assert.equal((await C.post('/api/pay/stripe/webhook', {})).status, 404);
+    const o = await C.post('/api/orders', { items: [{ slug: 'dreo-atom-316', v: 'c1', qty: 1 }], email: 'kai@test.de', adr: cadr, pay: 'Vorkasse per Überweisung' });
+    assert.equal(o.status, 201); assert.equal(o.body.redirect, null); assert.ok(M.outbox.at(-1).html.includes('DE00 1234 TEST'));
+    delete process.env.STRIPE_SECRET_KEY; delete process.env.PAYPAL_CLIENT_ID; delete process.env.PAYPAL_CLIENT_SECRET;
   });
   await step('Bewertungen nur von Kunden mit Bestellung; Gastbestellungen kommen ins neue Konto', async () => {
     const B = client(base); await B.post('/api/admin/login', { email: 'admin@test.de', pw: 'admin-passwort-123' });

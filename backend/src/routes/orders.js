@@ -9,24 +9,9 @@ const { str, mailOk, ah, bad, lang, adrIn } = require('../util');
 const S = require('../security');
 const r = express.Router();
 
-const P = require('../payments');
-const PAYMENTS = () => P.methods();
-const base = () => (process.env.PUBLIC_URL || '').replace(/\/$/, '');
-/* Rücksprung nach der Zahlung: Bestätigungsseite des Shops mit Bestellnummer (der Schlüssel bleibt im Browser) */
-const backUrl = (req, num) => (base() || `${req.protocol}://${req.get('host')}`) + '/bestellt?nr=' + encodeURIComponent(num);
-/* Zahlungsseite bei Stripe oder PayPal anlegen und merken; bei Fehler bleibt die Bestellung bestehen */
-async function startPayment(req, o) {
-  try {
-    const p = await P.start(o, backUrl(req, o.order_number));
-    if (!p) return null;
-    await q(`UPDATE orders SET payment_provider=$1, payment_ref=$2, payment_status='offen' WHERE id=$3`, [p.provider, p.ref, o.id]);
-    return p.url;
-  } catch (e) {
-    console.error('Zahlung starten', o.order_number, e.message);
-    await q(`UPDATE orders SET payment_status='fehlgeschlagen' WHERE id=$1`, [o.id]);
-    return null;
-  }
-}
+/* Zahlung nur per Vorkasse (Überweisung): Entscheidung des Inhabers vom 30.12.2026. Karte und PayPal wurden entfernt. */
+const BANK = 'Vorkasse per Überweisung';
+const PAYMENTS = () => [BANK];
 /* Bestellung für die Bestätigungsseite: eigene Bestellung im Konto oder mit dem Schlüssel aus dem Browser */
 async function ownOrder(req, nr, key) {
   const num = str(nr, 40).toUpperCase(); const k = str(key, 200);
@@ -142,7 +127,7 @@ r.post('/', ah(async (req, res) => {
         payment_method, subtotal_cents, discount_cents, shipping_cents, total_cents, vat, coupon_id, shipping_method, view_key_hash, payment_provider, discount_kind, discount_parts)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22) RETURNING *`,
       [num, req.customerId || null, email, lg, adr.first_name, adr.last_name, adr.street, adr.zip, adr.city, hasPel ? adr.phone : null,
-        pay, t.sub, t.disc, t.ship, t.total, JSON.stringify(t.vat), t.parts.some(x => x.kind === 'voucher') ? cp.id : null, method, S.sha(viewKey), P.providerOf(pay), t.kind, t.parts.length ? JSON.stringify(t.parts) : null])).rows[0];
+        pay, t.sub, t.disc, t.ship, t.total, JSON.stringify(t.vat), t.parts.some(x => x.kind === 'voucher') ? cp.id : null, method, S.sha(viewKey), null, t.kind, t.parts.length ? JSON.stringify(t.parts) : null])).rows[0];
     for (const l of lines) {
       await c.query(`INSERT INTO order_items (order_id, product_id, variant_id, sku, name, variant_label, qty, unit_price_cents, vat_rate) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
         [o.id, l.product_id, l.variant_id, l.sku, l.name.de, l.label.de === 'Standard' ? null : l.label.de, l.qty, l.unit_price_cents, l.vat_rate]);
@@ -163,41 +148,16 @@ r.post('/', ah(async (req, res) => {
   const o = result.order;
   const mail = M.orderMail(lg, { ...o, items: result.lines.map(l => ({ qty: l.qty, name: l.name[lg] || l.name.de, variant_label: l.label.de === 'Standard' ? '' : (l.label[lg] || l.label.de), unit_price_cents: l.unit_price_cents })) });
   await M.send({ to: email, ...mail }).catch(e => console.error('order mail', e.message));
-  const redirect = o.payment_provider ? await startPayment(req, o) : null;
   const [shaped] = await ordersFor('o.id=$1', [o.id]);
-  res.status(201).json({ order: shaped, key: viewKey, redirect });
+  res.status(201).json({ order: shaped, key: viewKey, redirect: null });
 }));
 
-/* Bestellung nach der Rückkehr von Stripe/PayPal wieder anzeigen (auch für Gäste mit Schlüssel) */
+/* Bestellung für Gäste wieder anzeigen (Bestellnummer und Schlüssel aus dem Browser) */
 r.post('/view', ah(async (req, res) => {
-  let o = await ownOrder(req, req.body?.nr, req.body?.k);
-  if (!o) return bad(res, 'not_found', 404);
-  // Ohne Webhook: Stand direkt bei Stripe nachfragen
-  if (o.payment_provider === 'stripe' && o.payment_status === 'offen' && o.payment_ref && P.stripeOn()) {
-    try {
-      const st = await P.stripeState(o.payment_ref);
-      if (st !== 'offen') await q(`UPDATE orders SET payment_status=$1, paid_at = CASE WHEN $1='bezahlt' THEN now() ELSE paid_at END WHERE id=$2 AND payment_status='offen'`, [st, o.id]);
-    } catch (e) { console.error('Stripe Stand', e.message); }
-  }
-  if (req.body?.abbruch && o.payment_status === 'offen' && o.payment_provider) await q(`UPDATE orders SET payment_status='abgebrochen' WHERE id=$1 AND payment_status='offen'`, [o.id]);
-  const [shaped] = await ordersFor('o.id=$1', [o.id]);
-  res.json({ order: shaped });
-}));
-
-/* Zahlung erneut starten oder auf Überweisung wechseln, solange nichts bezahlt ist */
-r.post('/pay', ah(async (req, res) => {
   const o = await ownOrder(req, req.body?.nr, req.body?.k);
   if (!o) return bad(res, 'not_found', 404);
-  if (o.payment_status === 'bezahlt' || ['storniert', 'erstattet', 'widerrufen'].includes(o.status)) return bad(res, 'not_payable', 409);
-  const m = str(req.body?.pay, 80);
-  if (!PAYMENTS().includes(m)) return bad(res, 'payment_method');
-  if (await S.limited(req, 'order', o.email)) return bad(res, 'rate_limited', 429);
-  await q(`UPDATE orders SET payment_method=$1, payment_provider=$2, payment_ref=NULL, payment_status='offen' WHERE id=$3`, [m, P.providerOf(m), o.id]);
-  const fresh = (await q('SELECT * FROM orders WHERE id=$1', [o.id])).rows[0];
-  const redirect = fresh.payment_provider ? await startPayment(req, fresh) : null;
-  if (!fresh.payment_provider) await M.send({ to: o.email, ...M.bankMail(o.lang, fresh) }).catch(e => console.error('bank mail', e.message));
   const [shaped] = await ordersFor('o.id=$1', [o.id]);
-  res.json({ order: shaped, redirect });
+  res.json({ order: shaped });
 }));
 
 module.exports = r;

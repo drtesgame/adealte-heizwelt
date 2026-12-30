@@ -38,8 +38,6 @@ function createApp() {
   app.disable('x-powered-by');
   app.set('trust proxy', Number(process.env.TRUST_PROXY || 1));  // 1 = nur Render davor; 2 = Vercel leitet /api an Render weiter
   app.use(S.headers);
-  // Stripe schickt Zahlungsbestätigungen an diese Adresse; die Signatur braucht den unveränderten Text, daher vor express.json
-  app.post('/api/pay/stripe/webhook', express.raw({ type: '*/*', limit: '200kb' }), (req, res, next) => require('./routes/pay').stripeWebhook(req, res).catch(next));
   app.use(express.json({ limit: '100kb' }));
 
   // Front im API-Modus: config.js schaltet site/app.js auf den Server um
@@ -53,7 +51,6 @@ function createApp() {
   api.use('/auth', require('./routes/auth').router);
   api.use('/account', require('./routes/account'));
   api.use('/orders', require('./routes/orders'));
-  api.use('/pay', require('./routes/pay').router);
   api.use('/reviews', require('./routes/reviews'));
   api.use('/admin', require('./routes/admin'));
   api.use((req, res) => res.status(404).json({ error: 'not_found' }));
@@ -104,9 +101,6 @@ async function main() {
     console.warn('Hinweis: ADMIN_PASSWORD ist gesetzt. Nach der ersten Anmeldung im Back-Office die Variable in Render löschen.');
   }
   if (S.PROD && !/^https:\/\//.test(process.env.PUBLIC_URL || '')) console.warn('Hinweis: PUBLIC_URL fehlt oder ist nicht https. Links in E-Mails (Bestätigung, Passwort) funktionieren dann nicht.');
-  const P = require('./payments');
-  console.log('Zahlungsarten:', P.methods().join(', '));
-  if (P.stripeOn() && !process.env.STRIPE_WEBHOOK_SECRET) console.warn('Hinweis: STRIPE_WEBHOOK_SECRET fehlt. Kartenzahlungen werden dann nur beim Zurückkehren des Kunden geprüft.');
   if (!process.env.BANK_IBAN) console.warn('Hinweis: BANK_IBAN fehlt. Kunden bekommen bei Vorkasse keine Bankverbindung in der Bestellbestätigung.');
   const port = Number(process.env.PORT || 3000);
   createApp().listen(port, () => console.log(`Adealte Heizwelt läuft auf Port ${port}`));

@@ -28,7 +28,7 @@ async function api(method, path, body) {
   let b = {}; try { b = await r.json(); } catch (e) {}
   return { status: r.status, body: b };
 }
-const ERR = { not_payable: 'eNotPayable', review_link: 'revLink', review_done: 'revDone', rating: 'revBad', not_found: 'eServer', invalid_login: 'eLogin', exists: 'eExists', email: 'eEmail', name: 'eName', password: 'ePw', terms: 'eOk', rate_limited: 'eRate', phone: 'ePhone', zip: 'eZip', address: 'eAdr', price_changed: 'ePriceChanged', shipping_not_set: 'shipUnset', payment_method: 'ePay', item_unavailable: 'removed', old_password: 'eOldPw', email_taken: 'eMailUsed', invalid_token: 'eToken', items: 'eCartEmpty' };
+const ERR = { review_link: 'revLink', review_done: 'revDone', rating: 'revBad', not_found: 'eServer', invalid_login: 'eLogin', exists: 'eExists', email: 'eEmail', name: 'eName', password: 'ePw', terms: 'eOk', rate_limited: 'eRate', phone: 'ePhone', zip: 'eZip', address: 'eAdr', price_changed: 'ePriceChanged', shipping_not_set: 'shipUnset', payment_method: 'ePay', item_unavailable: 'removed', old_password: 'eOldPw', email_taken: 'eMailUsed', invalid_token: 'eToken', items: 'eCartEmpty' };
 
 /* ---------- Sprache ---------- */
 const IDS = AW.LANGS.map(l => l.id);
@@ -271,7 +271,7 @@ V.home = () => {
     <div class="wrap cvwrap"><div class="htext"><span class="eyebrow">${t('eyebrow')}</span><h1 class="hrot" aria-label="${esc(t('heroH'))}"><span class="rw" aria-hidden="true">${t('heroH')}</span></h1>
       <p>${t('heroP')}</p>
       <div class="buy"><a class="btn big" href="#sortiment">${t('heroB1')} ${ARROW}</a><a class="btn ghost big" href="#kategorie-brennstoffe">${t('heroB2')}</a></div>
-      <ul class="heroticks">${['pRet', 'p2t', ONLINE().length ? 'p3tAny' : 'p3t'].map(k => `<li>${ICK}${t(k)}</li>`).join('')}</ul></div></div>
+      <ul class="heroticks">${['pRet', 'p2t', 'p3t'].map(k => `<li>${ICK}${t(k)}</li>`).join('')}</ul></div></div>
   </section>
   <section class="picks"><div class="wrap"><div class="pickbar"><h2>${t('picksH')}</h2><div class="prail">${heroPicks.map(hp).join('')}</div></div></div></section>
   ${trustStrip()}
@@ -336,7 +336,7 @@ function infoBlock(slug) {
 }
 const payNote = () => `<p class="note paynote"><span class="dic">${ico('bank')}</span><span><b>${payT()}</b><br>${payD()}</span></p>`;
 const delivBox = p => `<div class="dbox">
-  <div><span class="dic">${ico('bank')}</span><span><b>${t('dvPay')}</b>${ONLINE().length ? esc(payList()) : t('payOnlyS')}</span></div>
+  <div><span class="dic">${ico('bank')}</span><span><b>${t('dvPay')}</b>${t('payOnlyS')}</span></div>
   <div><span class="dic">${ico('box')}</span><span><b>${t('dvStdT')}</b>${t('free')}, ${t('dStd')}<span class="eta" title="${esc(t('etaNote'))}">${eta('standard')}</span></span></div>
   <div><span class="dic">${ico('clock')}</span><span><b>${t('dvExpT')}</b>${eur(AW.SHOP.versandExpress)}, ${t('dExp')}<span class="eta" title="${esc(t('etaNote'))}">${eta('express')}</span></span></div>
   <div><span class="dic">${ico('truck')}</span><span><b>${t('dvWay')}</b>${isFreight(p) ? t('dvFreight') : isDevice(p) ? t('dvParcel') : t('dvParcelBox')}</span></div>
@@ -347,7 +347,7 @@ function glance(p, v) {
   const facts = [...(AW.HL[p.slug] || []).map(txt)];
   if (p.variantLabel === 'Farbe' && p.variants.length > 1) facts.push(`${kindOf(p)} ${t('allColors', p.variants.length)}`);
   if (v.kg) facts.push(`${kgLabel(v.kg)} · ${perKg(v)}`);
-  const trust = [t('pRet'), p.pellets ? t('p2t') : null, ONLINE().length ? t('p3tAny') : t('p3t')].filter(Boolean);
+  const trust = [t('pRet'), p.pellets ? t('p2t') : null, t('p3t')].filter(Boolean);
   return `<div class="glance"><h2>${t('glance')}</h2><ul>${facts.map(f => `<li>${ICK}<span>${esc(f)}</span></li>`).join('')}</ul>
     <div class="trust">${trust.map(x => `<span>${ICK}${x}</span>`).join('')}</div></div>`;
 }
@@ -440,20 +440,18 @@ function summary(T, btn = true) {
     <dt class="tot">${t('total')}</dt><dd class="tot">${eur(T.total)}</dd>${vatRows(T, 'vat')}</dl>
     ${T.needsPallet ? `<p class="note firsthint">${t('firstNeedPal', AW.SHOP.firstOrderPercent)}</p>` : ''}
     <p class="small sumpay">${ico('bank')}<span><b>${payT()}.</b> ${payD()}</span></p>
-    <ul class="sumtrust"><li>${t('trStdT')}</li><li>${t('trRetT')}</li><li>${ONLINE().length ? t('paySecure') : t('trVatT')}</li></ul>
+    <ul class="sumtrust"><li>${t('trStdT')}</li><li>${t('trRetT')}</li><li>${t('trVatT')}</li></ul>
     ${btn ? `<a class="btn wide" href="#kasse">${t('toCheckout')}</a>` : ''}</aside>`;
 }
 
 let mode = null; let step = 'adresse';
 const DEMO_PAYS = [['Vorkasse per Überweisung', 'payPre']]; // Inhaber: nur Überweisung (23.12.2026)
 let PAYS = DEMO_PAYS;
-const PAY_KEYS = { 'Vorkasse per Überweisung': 'payPre', Kreditkarte: 'payCard', PayPal: 'payPaypal' };
+/* Zahlung nur per Vorkasse (Überweisung), Entscheidung des Inhabers vom 30.12.2026 */
+const PAY_KEYS = { 'Vorkasse per Überweisung': 'payPre' };
 const payLabel = v => PAY_KEYS[v] ? t(PAY_KEYS[v]) : v;
-/* Online-Zahlarten, die der Server anbietet (nur mit Schlüsseln bei Stripe/PayPal); in der Vorschau keine */
-const ONLINE = () => PAYS.map(x => x[0]).filter(v => v !== 'Vorkasse per Überweisung');
-const payList = () => PAYS.map(x => payLabel(x[0])).join(', ');
-const payT = () => ONLINE().length ? t('payAnyT') : t('payOnlyT');
-const payD = () => ONLINE().length ? t('payAnyD', payList()) : t('payOnlyD');
+const payT = () => t('payOnlyT');
+const payD = () => t('payOnlyD');
 V.kasse = () => {
   const lines = cartLines(); const u = me();
   if (!lines.length) return { title: t('checkout'), html: `<div class="wrap empty">${lead(t('cartEmpty'))}<p><a class="btn" href="#start">${t('keepShop')}</a></p></div>` };
@@ -536,17 +534,11 @@ async function loadLastOrder() {
   const qp = new URLSearchParams(location.search), ref = S.get('lastRef', null) || {};
   const nr = qp.get('nr') || ref.num;
   try {
-    const r = nr ? await api('POST', '/orders/view', { nr, k: ref.num === nr ? ref.key : '', abbruch: qp.get('abbruch') ? 1 : 0 }) : { status: 404 };
+    const r = nr ? await api('POST', '/orders/view', { nr, k: ref.num === nr ? ref.key : '' }) : { status: 404 };
     SV.lastOrder = r.status === 200 ? r.body.order : false;
   } finally { SV.loadingLast = false; }
   if (qp.get('nr')) history.replaceState(null, '', PATHS ? href('bestellt') : location.pathname + '#bestellt');
   if (curRoute() === 'bestellt') rerender();
-}
-function payState(o) {
-  if (!o.payProvider) return '';
-  if (o.payStatus === 'bezahlt') return `<p class="note ok">${t('paidOk', esc(payLabel(o.pay)))}</p>`;
-  return `<div class="panel note warn" style="margin-bottom:16px"><h3 style="margin-top:0">${t('payOpenH')}</h3><p>${t('payOpenP', esc(payLabel(o.pay)))}</p>
-    <div class="buy">${PAYS.map(([v]) => `<button class="btn${v === o.pay ? '' : ' ghost'}" data-act="repay" data-m="${esc(v)}">${v === o.pay ? t('payRetry', esc(payLabel(v))) : esc(payLabel(v))}</button>`).join('')}</div></div>`;
 }
 const accAfter = o => me() ? '' : `<div class="panel" style="margin-top:16px"><h3 style="margin-top:0">${t('accAfterH')}</h3><p>${t('accAfterP', esc(o.email))}</p><button class="btn ghost" data-act="loginFor" data-to="konto" data-reg="1">${t('createAcc')}</button></div>`;
 const homeBase = V.home;
@@ -557,7 +549,7 @@ V.bestellt = () => {
   if (!o) return V.notfound();
   return { title: t('thanks'), html: `<div class="wrap">${lead(t('thanks'), `${t('orderNo', esc(o.num))} · ${when(o.date)}`)}
     ${API ? '' : `<p class="note ok">${t('thanksNote')}</p>`}
-    ${payState(o)}${payBox(o)}${orderView(o)}${accAfter(o)}<p style="margin-top:20px"><a class="btn" href="#start">${t('keepShop')}</a></p></div>` };
+    ${payBox(o)}${orderView(o)}${accAfter(o)}<p style="margin-top:20px"><a class="btn" href="#start">${t('keepShop')}</a></p></div>` };
 };
 function payBox(o) {
   if (!/Überweisung/.test(o.pay || '')) return '';
@@ -817,13 +809,6 @@ const A = {
   cqty(b) { const c = cart(); const l = c[+b.dataset.i]; if (!l) return; const f = findLine(l); const max = Math.min(99, f ? stockOf(f.p, f.v) : 99); l.qty = Math.max(1, Math.min(max, l.qty + +b.dataset.d)); saveCart(c); rerender(); },
   cdel(b) { const c = cart(); c.splice(+b.dataset.i, 1); saveCart(c); rerender(); },
   shipPick(b) { const ck = S.get('checkout', {}); ck.ship = b.value; S.set('checkout', ck); const sum = document.querySelector('.two .sum'); if (sum) sum.outerHTML = summary(totals(cartLines(), me(), b.value, ck.first), false); },
-  async repay(b) {
-    const o = SV.lastOrder, ref = S.get('lastRef', null) || {}; if (!o) return;
-    b.disabled = true; const r = await api('POST', '/orders/pay', { nr: o.num, k: ref.num === o.num ? ref.key : '', pay: b.dataset.m }); b.disabled = false;
-    if (r.status !== 200) return toast(t(ERR[r.body.error] || 'eServer'));
-    if (r.body.redirect) { location.href = r.body.redirect; return; }
-    SV.lastOrder = r.body.order; rerender();
-  },
   guestBack() { S.del('after'); },
   loginFor(b) { S.set('after', b.dataset.to); S.set('wantReg', b.dataset.reg ? 1 : 0); go('konto'); },
   step(b) { step = b.dataset.s; rerender(); },
@@ -897,7 +882,6 @@ const SF = {
     }
     S.set('lastRef', { num: r.body.order.num, key: r.body.key });
     SV.lastOrder = r.body.order; SV.orders = null; saveCart([]); S.del('checkout'); mode = null; step = 'adresse';
-    if (r.body.redirect) { location.href = r.body.redirect; return; }  // sichere Zahlungsseite von Stripe oder PayPal
     await Promise.all([refreshCatalog(), api('GET', '/auth/me').then(x => { SV.me = x.body.me; })]);
     go('bestellt');
   },
@@ -1177,13 +1161,13 @@ const TICK_IC = {
 const tIco = () => '';
 function buildTicker() {
   const box = $('.usp .wrap'); if (!box) return;
-  const items = [...(visitActive() ? [['hl', t('tkVisit', AW.SHOP.visitPercent)]] : []), ['hl', t('tkFirst', AW.SHOP.firstOrderPercent)], ['', t('pRet')], ['hl', t('tkStd')], ['hl', t('tkExp')], ['hl', t('tkHalf', eur(minPelPrice()))], ['', ONLINE().length ? t('p3tAny') : t('p3t')], ['', `<a href="#rechner">${t('tkCalc')}</a>`], ['hl', t('p2t')]];
+  const items = [...(visitActive() ? [['hl', t('tkVisit', AW.SHOP.visitPercent)]] : []), ['hl', t('tkFirst', AW.SHOP.firstOrderPercent)], ['', t('pRet')], ['hl', t('tkStd')], ['hl', t('tkExp')], ['hl', t('tkHalf', eur(minPelPrice()))], ['', t('p3t')], ['', `<a href="#rechner">${t('tkCalc')}</a>`], ['hl', t('p2t')]];
   const one = items.map(([k, s]) => `<span class="tqi${k ? ' ' + k : ''}"><span>${s}</span></span><span class="tqd" aria-hidden="true"></span>`).join('');
   box.classList.add('tqwrap');
   box.innerHTML = `<div class="tqtrack"><div class="tqset">${one}</div><div class="tqset" aria-hidden="true" inert>${one}</div></div>`;
 }
 const trustStrip = () => {
-  const it = [['box', 'trStdT', 'trStdD'], ['clock', 'trExpT', 'trExpD'], ['back', 'trRetT', 'trRetD'], ['bank', ONLINE().length ? 'trPayTAny' : 'trPayT', ONLINE().length ? 'trPayDAny' : 'trPayD'], ['truck', 'trPelT', 'trPelD'], ['ok', 'trVatT', 'trVatD']];
+  const it = [['box', 'trStdT', 'trStdD'], ['clock', 'trExpT', 'trExpD'], ['back', 'trRetT', 'trRetD'], ['bank', 'trPayT', 'trPayD'], ['truck', 'trPelT', 'trPelD'], ['ok', 'trVatT', 'trVatD']];
   const one = it.map(([k, a, b]) => `<li><span><b>${t(a)}</b><small>${t(b)}</small></span></li>`).join('');
   return `<section class="trstrip" aria-label="${esc(t('trAria'))}"><div class="trtrack"><ul>${one}</ul><ul aria-hidden="true" inert>${one}</ul></div></section>`;
 };
