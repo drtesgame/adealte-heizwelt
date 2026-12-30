@@ -104,10 +104,10 @@ process.env.BANK_IBAN = 'DE00 1234 TEST';
     assert.equal((await G.post('/api/orders/quote', { items: [{ slug: 'hoyer-pellets-990', v: '495', qty: 2 }], email: 'gast@test.de', adr: gadr })).body.totals.disc, 0);
     const one = [{ slug: 'olimp-premium-975', v: '975', qty: 1 }, { slug: 'dreo-atom-316', v: 'c1', qty: 1 }];
     const q1 = (await G.post('/api/orders/quote', { items: one, email: 'gast@test.de', adr: gadr })).body;
-    const sub = q1.totals.sub, pel = sub - 4200, disc = Math.round(pel * 0.15);
+    const sub = q1.totals.sub, pel = sub - 4489, disc = Math.round(pel * 0.15);
     assert.equal(q1.first, true); assert.equal(q1.totals.disc, disc); assert.equal(q1.totals.needsPallet, false);
     // 15 % nur auf das Granulat (7 %); der Heizlüfter (19 %) behält seinen Preis
-    assert.equal(q1.totals.vat[19], Math.round(4200 * 19 / 119)); assert.equal(q1.totals.vat[7], Math.round((pel - disc) * 7 / 107));
+    assert.equal(q1.totals.vat[19], Math.round(4489 * 19 / 119)); assert.equal(q1.totals.vat[7], Math.round((pel - disc) * 7 / 107));
     const g = await G.post('/api/orders', { items: one, email: 'gast@test.de', adr: gadr, pay: 'Vorkasse per Überweisung', expectedTotal: sub - disc });
     assert.equal(g.status, 201); assert.equal(g.body.order.totals.disc, disc); assert.equal(g.body.order.totals.kind, 'first');
     const gnum = g.body.order.num, gkey = g.body.key;
@@ -240,15 +240,15 @@ process.env.BANK_IBAN = 'DE00 1234 TEST';
       const one = [{ slug: 'dreo-atom-316', v: 'c1', qty: 1 }];
       const o = await C.post('/api/orders', { items: one, email: 'karl@test.de', adr: cadr, pay: 'Kreditkarte' });
       assert.equal(o.status, 201); assert.equal(o.body.redirect, 'https://checkout.stripe.com/c/pay/cs_test_1');
-      assert.ok(/unit_amount%5D=4200/.test(calls[0][2]) && /bestellt%3Fnr%3D/.test(calls[0][2]));
+      assert.ok(/unit_amount%5D=4489/.test(calls[0][2]) && /bestellt%3Fnr%3D/.test(calls[0][2]));
       assert.ok(!M.outbox.at(-1).html.includes('DE00 1234 TEST')); // keine Bankdaten bei Kartenzahlung
       const ev = (type, amount) => JSON.stringify({ type, data: { object: { id: 'cs_test_1', payment_status: 'paid', amount_total: amount, currency: 'eur' } } });
       const hook = async (body, secret = 'whsec_test') => { const t = Math.floor(Date.now() / 1000); const sig = crypto.createHmac('sha256', secret).update(`${t}.${body}`).digest('hex');
         return realFetch(base + '/api/pay/stripe/webhook', { method: 'POST', headers: { 'content-type': 'application/json', 'stripe-signature': `t=${t},v1=${sig}` }, body }); };
-      assert.equal((await hook(ev('checkout.session.completed', 4200), 'falsch')).status, 400);
+      assert.equal((await hook(ev('checkout.session.completed', 4489), 'falsch')).status, 400);
       assert.equal((await hook(ev('checkout.session.completed', 1))).status, 200); // falscher Betrag: nicht bezahlt
       assert.equal((await C.post('/api/orders/view', { nr: o.body.order.num, k: o.body.key })).body.order.payStatus, 'offen');
-      assert.equal((await hook(ev('checkout.session.completed', 4200))).status, 200);
+      assert.equal((await hook(ev('checkout.session.completed', 4489))).status, 200);
       assert.equal((await C.post('/api/orders/view', { nr: o.body.order.num, k: o.body.key })).body.order.payStatus, 'bezahlt');
       assert.equal((await C.post('/api/orders/pay', { nr: o.body.order.num, k: o.body.key, pay: 'PayPal' })).body.error, 'not_payable');
       // PayPal: Rückkehr schließt die Zahlung ab
@@ -302,7 +302,7 @@ process.env.BANK_IBAN = 'DE00 1234 TEST';
     const V = client(base); const dreo = [{ slug: 'dreo-atom-316', v: 'c1', qty: 1 }];
     const c = (await V.get('/api/catalog')).body; assert.ok(Math.abs(c.visitStart - Date.now()) < 5000); assert.equal(c.settings.visitHours, 12);
     const t1 = (await V.post('/api/orders/quote', { items: dreo })).body.totals;
-    assert.equal(t1.disc, 420); assert.equal(t1.kind, 'visit'); assert.equal(t1.vat[19], Math.round(3780 * 19 / 119));
+    assert.equal(t1.disc, 449); assert.equal(t1.kind, 'visit'); assert.equal(t1.vat[19], Math.round(4040 * 19 / 119));
     const first = V.jar.aw_fv; assert.ok(first);
     await V.get('/api/catalog'); assert.equal(V.jar.aw_fv, first); // zweiter Besuch: Frist läuft weiter, kein Neustart
     // Palette Granulat bei der ersten Bestellung: 15 % statt 10 %
@@ -310,8 +310,8 @@ process.env.BANK_IBAN = 'DE00 1234 TEST';
     assert.equal(pal.kind, 'first'); assert.equal(pal.disc, Math.round(53090 * 0.15));
     // gemischt: 15 % auf das Granulat, 10 % auf den Heizlüfter, je Artikel nur einer
     const mix = (await V.post('/api/orders/quote', { items: [{ slug: 'heizfuxx-pellets-blue', v: '975', qty: 1 }, ...dreo], email: 'neu@test.de' })).body.totals;
-    assert.deepEqual(mix.parts, [{ kind: 'first', percent: 15, cents: Math.round(53090 * 0.15) }, { kind: 'visit', percent: 10, cents: 420 }]);
-    assert.equal(mix.vat[19], Math.round(3780 * 19 / 119)); assert.equal(mix.vat[7], Math.round((53090 - Math.round(53090 * 0.15)) * 7 / 107));
+    assert.deepEqual(mix.parts, [{ kind: 'first', percent: 15, cents: Math.round(53090 * 0.15) }, { kind: 'visit', percent: 10, cents: 449 }]);
+    assert.equal(mix.vat[19], Math.round(4040 * 19 / 119)); assert.equal(mix.vat[7], Math.round((53090 - Math.round(53090 * 0.15)) * 7 / 107));
     // nach 12 Stunden: kein Besuchsrabatt mehr
     const k = await S.fvSecret(); const old = Date.now() - 13 * 3600e3;
     V.jar.aw_fv = old + '.' + S.fvSign(old, k);
@@ -322,6 +322,13 @@ process.env.BANK_IBAN = 'DE00 1234 TEST';
     const o = await V.post('/api/orders', { items: dreo, email: 'besuch@test.de', adr: { vorname: 'B', nachname: 'B', strasse: 'Weg 1', plz: '01067', ort: 'Dresden', telefon: '' }, pay: 'Vorkasse per Überweisung' });
     assert.equal(o.status, 201); assert.equal(o.body.order.totals.kind, 'visit');
     assert.ok(M.outbox.at(-1).html.includes('Willkommensrabatt −10 %'));
+  });
+  await step('Neue Preise vom 30.12.2026 auch in einer bestehenden Datenbank', async () => {
+    await q(`UPDATE product_variants SET price_cents=4200 WHERE product_id=(SELECT id FROM products WHERE slug='dreo-atom-316')`);
+    await q(require('fs').readFileSync(require('path').join(__dirname, '../migrations/006_prices_20261230.sql'), 'utf8'));
+    await seed();
+    const pr = (await q(`SELECT p.slug, array_agg(DISTINCT v.price_cents) AS c FROM products p JOIN product_variants v ON v.product_id=p.id WHERE p.slug IN ('dreo-atom-316','beurer-fw-20-cosy','delonghi-radia-s-trrs0920') GROUP BY p.slug ORDER BY p.slug`)).rows;
+    assert.deepEqual(pr.map(r => [r.slug, r.c]), [['beurer-fw-20-cosy', [4299]], ['delonghi-radia-s-trrs0920', [9289]], ['dreo-atom-316', [4489]]]);
   });
   await step('Echte Adressen für Suchmaschinen', async () => {
     const r = await fetch(base + '/fr/produkt/dreo-atom-316'); assert.equal(r.status, 200);

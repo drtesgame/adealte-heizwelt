@@ -49,13 +49,13 @@ AW.PRODUCTS = [
   {
     slug: 'beurer-fw-20-cosy', name: 'Beurer FW 20 Cosy', type: 'foot', cat: 'koerper', kind: 'Fußwärmer',
     brand: 'Beurer', model: 'FW 20', vat: 19, from: true,
-    ph: { price: ["Endpreis festlegen (Spanne „ab 34,00 €“)", "prix définitif à fixer (fourchette « à partir de 34,00 € »)", "set the final price (range \"from €34.00\")", "fijar el precio final (rango «desde 34,00 €»)"], colors: ["Farbnamen sind Vorschläge nach den Fotos; bitte bestätigen", "noms des coloris proposés d'après les photos, à confirmer", "colour names suggested from the photos, please confirm", "nombres de color propuestos según las fotos, por confirmar"], photo: ["Fotos vom Inhaber geliefert; schriftliche Zustimmung von Beurer noch bestätigen (Punkt L11)", "photos fournies par le propriétaire ; accord écrit de Beurer à confirmer (point L11)", "photos supplied by the owner; Beurer's written consent still to be confirmed (item L11)", "fotos aportadas por el propietario; falta confirmar el consentimiento escrito de Beurer (punto L11)"] },
+    ph: { colors: ["Farbnamen sind Vorschläge nach den Fotos; bitte bestätigen", "noms des coloris proposés d'après les photos, à confirmer", "colour names suggested from the photos, please confirm", "nombres de color propuestos según las fotos, por confirmar"], photo: ["Fotos vom Inhaber geliefert; schriftliche Zustimmung von Beurer noch bestätigen (Punkt L11)", "photos fournies par le propriétaire ; accord écrit de Beurer à confirmer (point L11)", "photos supplied by the owner; Beurer's written consent still to be confirmed (item L11)", "fotos aportadas por el propietario; falta confirmar el consentimiento escrito de Beurer (punto L11)"] },
     desc: ["Ein gepolsterter Fußwärmer, in den du beide Füße steckst. Gut für den Schreibtisch oder das Sofa.", "Un chauffe-pieds rembourré où glisser les deux pieds. Idéal au bureau ou sur le canapé.", "A padded foot warmer you slip both feet into. Good at the desk or on the sofa.", "Un calientapiés acolchado donde metes los dos pies. Ideal para el escritorio o el sofá."],
     variantLabel: 'Farbe',
     variants: [
-      { id: 'c1', label: 'Anthrazit', hex: '#4a4f56', price: 3400, photos: ['anthrazit.webp', 'anthrazit-regler.webp', 'anthrazit-fell.webp'] },
-      { id: 'c2', label: 'Taupe', hex: '#7d6f66', price: 3400, photos: ['taupe.webp', 'taupe-regler.webp', 'taupe-fell.webp'] },
-      { id: 'c3', label: 'Creme', hex: '#e8dcbc', price: 3400, photos: ['creme.webp', 'creme-regler.webp', 'creme-fell.webp'] }
+      { id: 'c1', label: 'Anthrazit', hex: '#4a4f56', price: 4299, photos: ['anthrazit.webp', 'anthrazit-regler.webp', 'anthrazit-fell.webp'] },
+      { id: 'c2', label: 'Taupe', hex: '#7d6f66', price: 4299, photos: ['taupe.webp', 'taupe-regler.webp', 'taupe-fell.webp'] },
+      { id: 'c3', label: 'Creme', hex: '#e8dcbc', price: 4299, photos: ['creme.webp', 'creme-regler.webp', 'creme-fell.webp'] }
     ]
   },
   {
@@ -71,9 +71,9 @@ AW.PRODUCTS = [
     },
     variantLabel: 'Farbe',  // Farben laut Inhaber (23.12.2026): Gold, Silber, Weiß
     variants: [
-      { id: 'c2', label: 'Gold', hex: '#c8a96a', price: 4200, photos: ['gold.webp', 'gold-oben.webp'] },  // Herstellerfoto: Gehäuse schwarz, Ring gold
-      { id: 'c1', label: 'Silber', hex: '#c9ccd1', price: 4200, photos: ['silber.webp', 'silber-oben.webp'] },  // v32: Herstellerfoto dreo.com (US-Shop), 28.12.2026
-      { id: 'c3', label: 'Weiß', hex: '#f4f4f1', price: 4200, photos: ['weiss.webp', 'weiss-oben.webp'] }  // v32: Herstellerfoto dreo.com (US-Shop), 28.12.2026
+      { id: 'c2', label: 'Gold', hex: '#c8a96a', price: 4489, photos: ['gold.webp', 'gold-oben.webp'] },  // Herstellerfoto: Gehäuse schwarz, Ring gold
+      { id: 'c1', label: 'Silber', hex: '#c9ccd1', price: 4489, photos: ['silber.webp', 'silber-oben.webp'] },  // v32: Herstellerfoto dreo.com (US-Shop), 28.12.2026
+      { id: 'c3', label: 'Weiß', hex: '#f4f4f1', price: 4489, photos: ['weiss.webp', 'weiss-oben.webp'] }  // v32: Herstellerfoto dreo.com (US-Shop), 28.12.2026
     ]
   },
   {
@@ -92,7 +92,7 @@ AW.PRODUCTS = [
     brand: "De'Longhi", model: 'TRRS0920', vat: 19, from: true,
     ph: { photo: ["Herstellerfoto; Zustimmung laut Inhaber am 23.12.2026 bestätigt (Punkt L11)", "photo du fabricant ; accord confirmé par le propriétaire le 23.12.2026 (point L11)", "manufacturer photo; consent confirmed by the owner on 23.12.2026 (item L11)", "foto del fabricante; consentimiento confirmado por el propietario el 23.12.2026 (punto L11)"], price: ["Endpreis festlegen (Spanne „ab 70,00 €“)", "prix définitif à fixer (fourchette « à partir de 70,00 € »)", "set the final price (range \"from €70.00\")", "fijar el precio final (rango «desde 70,00 €»)"] },
     desc: ["Ein Ölradiator auf Rollen, der die Wärme gleichmäßig und leise abgibt und sich von Raum zu Raum schieben lässt.", "Un radiateur à bain d'huile sur roulettes qui diffuse la chaleur de façon homogène et silencieuse et se déplace de pièce en pièce.", "An oil-filled radiator on castors that gives off heat evenly and quietly and can be wheeled from room to room.", "Un radiador de aceite con ruedas que reparte el calor de forma uniforme y silenciosa y se mueve de una habitación a otra."],
-    variants: [{ id: 'std', label: 'Standard', price: 7000, photos: ['vorne.webp', 'seite.webp', 'rollen-detail.webp'] }]
+    variants: [{ id: 'std', label: 'Standard', price: 9289, photos: ['vorne.webp', 'seite.webp', 'rollen-detail.webp'] }]
   },
   {
     slug: 'comfee-mddf-20den7-wf', name: 'Comfee MDDF-20DEN7-WF', type: 'dehum', cat: 'raumklima', kind: 'Luftentfeuchter',
