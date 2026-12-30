@@ -214,7 +214,7 @@ function card(p) {
   const alt2 = all.find(f => f !== ph[0]);
   const visual = ph.length ? `${stage(p, ph[0], pName(p))}${alt2 ? `<span class="alt2">${stage(p, alt2, '')}</span>` : ''}` : noPic(p);
   return `<article class="card">
-    <div class="pic">${visual}${p.brand ? `<span class="brandpill">${esc(p.brand)}</span>` : ''}${dots(p)}</div>
+    <div class="pic">${visual}${p.brand ? `<span class="brandpill">${esc(p.brand)}</span>` : ''}${p.pellets && AW.SHOP.firstOrderPercent ? `<span class="pdeal">${t('ptag', AW.SHOP.firstOrderPercent)}</span>` : ''}${dots(p)}</div>
     <div class="body"><span class="kind">${esc(kindOf(p))}${p.variants.length > 1 && p.variantLabel === 'Farbe' ? ` · ${t('nColors', p.variants.length)}` : ''}</span>
     <a class="name" href="#produkt-${p.slug}">${esc(pName(p))}</a>${cardRating(p)}${priceBlock(p, v)}${out ? `<span class="out">${t('soldOut')}</span>` : ''}
     <span class="cardfoot">${!out && p.variants.length === 1 ? `<button class="qadd" data-act="qadd" data-slug="${p.slug}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><path d="M14 2v6M11 5h6"/></svg>${t('addCart')}</button>` : `<span class="more">${p.variants.length > 1 ? (p.variantLabel === 'Farbe' ? t('chooseColor') : t('chooseOpt')) : t('view')}</span>`}</span></div>${p.pellets ? `<span class="badge">${t('delivIncl')}</span>` : ''}</article>`;
@@ -257,8 +257,7 @@ const calcTeaser = () => `<div class="calcteaser"><div><h2>${t('calcTeaserH')}</
 V.home = () => {
   const u = me();
   const promo = voucherActive(u) ? `<div class="promo"><div class="wrap">${t('promo', AW.SHOP.voucherPercent, `<code>${esc(u.voucher.code)}</code>`, `<span data-countdown="${u.voucher.expires}">${left(u.voucher.expires)}</span>`)}</div></div>`
-    : visitActive() ? `<div class="promo first"><div class="wrap">${t('visitPromo', AW.SHOP.visitPercent, `<span data-countdown="${visitEnds()}">${left(visitEnds())}</span>`, AW.SHOP.firstOrderPercent)}</div></div>`
-    : AW.SHOP.firstOrderPercent ? `<div class="promo first"><div class="wrap">${t('firstPromo', AW.SHOP.firstOrderPercent)}</div></div>` : '';
+    : pBand();  // DA v45: 10 % steht jetzt in der Kopfzeile (hdrDeal), hier das Granulat-Angebot
   const list = AW.PRODUCTS.filter(p => filter === 'alle' || p.cat === filter);
   const heroPicks = ['beurer-hd-75-cosy', 'beurer-fw-20-cosy', 'delonghi-radia-s-trrs0920', 'comfee-mddf-20den7-wf'].map(s => BYSLUG[s]).filter(Boolean);
   const hp = p => { const v = firstPhotoVariant(p), f = photosOf(p, v)[0]; return `<a class="hp" href="#produkt-${p.slug}"><span class="hpimg">${f ? stage(p, f, pName(p)) : noPic(p)}</span><span class="hpcap"><span class="small">${esc(kindOf(p))}</span><b>${esc(pName(p))}</b><span class="hpp">${p.from || new Set(p.variants.map(x => x.price)).size > 1 ? t('from') : ''}${eur(minPrice(p))}</span></span></a>`; };
@@ -307,7 +306,7 @@ V.kategorie = id => {
   if (!CATIDS.includes(id)) return V.notfound();
   return { title: catName(id), html: `<div class="wrap">${crumbs(catName(id))}
     <div class="banner2 c${CATIDS.indexOf(id) + 1}"><div class="btxt"><h1>${catName(id)}</h1><p>${tx('intro_' + id, '')}</p><span class="bcount">${nProd(AW.PRODUCTS.filter(p => p.cat === id).length)}</span></div><div class="bimg">${catCover(id)}</div></div>
-    <div class="chips">${CATIDS.map(x => `<a class="chip" href="#kategorie-${x}"${x === id ? ' aria-current="page"' : ''}>${catName(x)}</a>`).join('')}</div>
+    ${id === 'brennstoffe' ? pBand(true) : ''}<div class="chips">${CATIDS.map(x => `<a class="chip" href="#kategorie-${x}"${x === id ? ' aria-current="page"' : ''}>${catName(x)}</a>`).join('')}</div>
     ${grid(AW.PRODUCTS.filter(p => p.cat === id))}${id === 'brennstoffe' ? `<div style="margin-top:28px">${calcTeaser()}</div>` : ''}</div>` };
 };
 
@@ -387,7 +386,7 @@ V.produkt = slug => {
       <div>
         <span class="small">${esc(kindOf(p))}${p.brand ? ' · ' + esc(p.brand) : ''}</span>
         <h1 style="font-size:clamp(28px,4vw,40px)">${esc(pName(p))}</h1>
-        ${rating(p)}
+        ${rating(p)}${p.pellets ? pBand(true) : ''}
         ${priceBlock(p, v, true)}${p.pellets ? `<a class="calclink" href="#rechner">${t('calcTeaserH')} ${ARROW}</a>` : ''}
         ${choose}
         <div class="buy">${st > 0 ? `<div class="qty"><button data-act="qminus" aria-label="${t('qMinus')}">−</button><input id="qty" type="number" inputmode="numeric" min="1" max="${Math.min(99, st)}" value="1" aria-label="${t('quantity')}"><button data-act="qplus" aria-label="${t('qPlus')}">+</button></div>
@@ -426,6 +425,7 @@ V.warenkorb = () => {
         <div class="small">${l.multi ? varLabel(f.p) + ': ' + esc(l.label) + ' · ' : ''}${eur(l.price)} ${t('each')}${f.v.kg ? ' · ' + perKg(f.v) : ''} · ${t('vatShort', l.vat)}</div>
         <div class="qty" style="margin-top:8px"><button data-act="cqty" data-i="${i}" data-d="-1" aria-label="${t('qMinus')}">−</button><input value="${l.qty}" aria-label="${t('quantity')}" readonly><button data-act="cqty" data-i="${i}" data-d="1" aria-label="${t('qPlus')}">+</button></div></div>
       <div class="r"><b>${eur(l.price * l.qty)}</b><button class="link" data-act="cdel" data-i="${i}">${t('remove')}</button></div></div>`; }).join('')}
+      ${lines.some(l => l.pellets) && AW.SHOP.firstOrderPercent ? (discRows(T).some(x => x.kind === 'first') ? `<p class="note ok pbok">${t('pbandOk', AW.SHOP.firstOrderPercent)}</p>` : T.needsPallet ? pBand(true) : '') : ''}
       <p class="note" style="margin-top:20px">${t('expHint', eur(AW.SHOP.versandExpress), t('dExp'))}</p>
       ${u || !AW.SHOP.voucherPercent ? '' : `<p class="note" style="margin-top:20px">${t('newHere', AW.SHOP.voucherPercent, AW.SHOP.voucherHours)}</p>`}
     </div>${summary(T)}</div></div>` };
@@ -732,7 +732,7 @@ function route(keep) {
   document.querySelectorAll('nav.cats a').forEach(a => a.toggleAttribute('aria-current', linkRoute(a) === h));
   $('nav.cats').classList.remove('open'); $('#menuBtn').setAttribute('aria-expanded', 'false');
   if (!keep && lastRoute !== h) { window.scrollTo(0, h === 'sortiment' && $('#sortiment') ? $('#sortiment').offsetTop - 80 : 0); const hd = main.querySelector('h1'); if (hd && lastRoute !== null) { hd.tabIndex = -1; hd.focus({ preventScroll: true }); } }
-  lastRoute = h; badge();
+  lastRoute = h; badge(); hdrDeal(); themeLabel();
 }
 
 /* Großansicht mit Zoom: Klick/Tippen zoomt 2,5x an der Stelle, Ziehen/Bewegen verschiebt, Pfeile und Esc */
@@ -1187,6 +1187,9 @@ const trustStrip = () => {
   return `<section class="trstrip" aria-label="${esc(t('trAria'))}"><div class="trtrack"><ul>${one}</ul><ul aria-hidden="true" inert>${one}</ul></div></section>`;
 };
 // v43 (30.12.2026): Schneefall auf Wunsch des Inhabers entfernt, Funktion wird nicht mehr aufgerufen
+/* DA v45 (30.12.2026): 15 % auf Granulat sichtbar machen (Startseite, Brennstoffe, Granulat-Seiten, Warenkorb).
+   Nur Anzeige, die Regel selbst steht in discountOf() und im Backend. */
+const pBand = (box = false) => AW.SHOP.firstOrderPercent ? `<div class="pband${box ? ' box' : ''}"><div class="${box ? 'pbin' : 'wrap pbin'}"><b class="pbpct">−${AW.SHOP.firstOrderPercent} %</b><span><b>${t('pbandT')}</b> ${t('pbandS', AW.SHOP.firstOrderPalletKg || 900)}</span></div></div>` : '';
 const snowLayer = () => MOTION ? `<div class="snow" aria-hidden="true">${Array.from({ length: 42 }, (_, i) => {
   const x = (i * 37.7) % 100, sz = 2 + (i * 7) % 5, d = 9 + (i % 7) * 1.6, dl = -((i * 1.37) % d), dr = ((i % 5) - 2) * 18, o = 0.45 + (i % 4) * 0.13;
   return `<i style="--x:${x.toFixed(1)}%;--s:${sz}px;--d:${d.toFixed(1)}s;--dl:${dl.toFixed(1)}s;--dr:${dr}px;--o:${o.toFixed(2)}"></i>`;
@@ -1245,5 +1248,29 @@ const start = async d => {
   route();
   (d && d.f || []).forEach(([id, val]) => { const i = document.getElementById(id); if (i) { if (typeof val === 'boolean') i.checked = val; else i.value = val; } });
 };
+/* DA v45 (30.12.2026): Willkommensrabatt in der Kopfzeile mit sekundengenauem Countdown, verschwindet nach Ablauf;
+   Schalter Hell/Dunkel, Wahl wird gespeichert (theme.js setzt sie schon vor dem ersten Zeichnen). */
+function hms(ms) { const x = Math.max(0, Math.floor(ms / 1000)), two = n => String(n).padStart(2, '0'); return `${two(Math.floor(x / 3600))}:${two(Math.floor(x / 60) % 60)}:${two(x % 60)}`; }
+function hdrDeal() {
+  const box = $('#hdeal'); if (!box) return;
+  const on = visitActive(); box.hidden = !on;
+  if (!on) { box.innerHTML = ''; delete box.dataset.end; return; }
+  const end = visitEnds();
+  if (box.dataset.end !== String(end) || box.dataset.lang !== LANG) {
+    box.dataset.end = end; box.dataset.lang = LANG;
+    box.innerHTML = `<div class="wrap hdin"><span class="hdtxt"><b>${t('dealH', AW.SHOP.visitPercent)}</b> <span>${t('dealS')}</span></span><span class="hdclock" role="timer" aria-label="${esc(t('dealLeft'))}">${hms(end - Date.now())}</span></div>`;
+  } else box.querySelector('.hdclock').textContent = hms(end - Date.now());
+}
+setInterval(() => { const b = $('#hdeal'); if (!b) return; if (!b.hidden && !visitActive()) { hdrDeal(); rerender(); } else if (!b.hidden) hdrDeal(); }, 1000);
+function isDark() { return document.documentElement.dataset.theme === 'dark'; }
+function themeLabel() { const b = $('#themeBtn'); if (!b) return; const d = isDark(); b.setAttribute('aria-pressed', d); b.setAttribute('aria-label', t(d ? 'themeLight' : 'themeDark')); b.title = t(d ? 'themeLight' : 'themeDark'); }
+function setTheme(d) {
+  const r = document.documentElement; if (d) r.dataset.theme = 'dark'; else delete r.dataset.theme;
+  try { localStorage.setItem('aw_theme', d ? 'dark' : 'light'); } catch (e) {}
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = d ? '#15171c' : '#fffdf9';
+  themeLabel();
+}
+if ($('#themeBtn')) $('#themeBtn').addEventListener('click', () => setTheme(!isDark()));
+hdrDeal(); themeLabel();
 hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
 }

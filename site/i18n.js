@@ -8,6 +8,16 @@ AW.LANGS = [
   { id: 'es', name: 'Español', short: 'ES', locale: 'es-ES' }
 ];
 AW.I = {
+  // DA v45 (30.12.2026): Kopfzeilen-Angebot, Granulat-Band, Hell/Dunkel
+  dealH: ['−{0} % auf alles', '−{0} % sur tout', '−{0}% off everything', '−{0} % en todo'],
+  dealS: ['Willkommensangebot, endet in', 'Offre de bienvenue, se termine dans', 'Welcome offer, ends in', 'Oferta de bienvenida, termina en'],
+  dealLeft: ['Verbleibende Zeit des Willkommensangebots', "Temps restant de l'offre de bienvenue", 'Time left on the welcome offer', 'Tiempo restante de la oferta de bienvenida'],
+  pbandT: ['auf dein Granulat bei deiner ersten Granulat-Bestellung.', 'sur vos granulés lors de votre première commande de granulés.', 'on your pellets in your first pellet order.', 'en tus pellets en tu primer pedido de pellets.'],
+  pbandS: ['Ab einer ganzen Palette ({0} kg und mehr), automatisch an der Kasse abgezogen.', 'Dès une palette entière ({0} kg et plus), déduit automatiquement à la caisse.', 'From one full pallet ({0} kg or more), taken off automatically at checkout.', 'Desde un palé entero ({0} kg o más), descontado automáticamente en la caja.'],
+  pbandOk: ['Dein Rabatt von {0} % auf das Granulat ist berücksichtigt.', 'Votre remise de {0} % sur les granulés est appliquée.', 'Your {0}% pellet discount is applied.', 'Tu descuento del {0} % en los pellets está aplicado.'],
+  ptag: ['−{0} % Erstbestellung', '−{0} % 1re commande', '−{0}% first order', '−{0} % 1.er pedido'],
+  themeDark: ['Dunkles Design einschalten', 'Passer en mode sombre', 'Switch to dark mode', 'Cambiar a modo oscuro'],
+  themeLight: ['Helles Design einschalten', 'Passer en mode clair', 'Switch to light mode', 'Cambiar a modo claro'],
   visitDisc: ['Willkommensrabatt −{0} %', 'Remise de bienvenue −{0} %', 'Welcome discount −{0}%', 'Descuento de bienvenida −{0} %'],
   visitDiscShort: ['Willkommensrabatt', 'Remise de bienvenue', 'Welcome discount', 'Descuento de bienvenida'],
   visitPromo: ['<b>{0} % auf alle Artikel</b> nur noch {1}, ab deinem ersten Besuch. Erste Bestellung mit einer ganzen Palette Granulat: {2} % auf das Granulat.', '<b>{0} % sur tous les articles</b> encore {1}, depuis votre première visite. Première commande avec une palette entière de granulés : {2} % sur les granulés.', '<b>{0}% off everything</b> for {1} more, from your first visit. First order with a full pallet of pellets: {2}% off the pellets.', '<b>{0} % en todos los artículos</b> durante {1} más, desde tu primera visita. Primer pedido con un palé entero de pellets: {2} % en los pellets.'],

@@ -163,3 +163,6 @@ Toujours sans photo : German Pellets, Excellent, Olimp et la palette générique
 - img/cover/kamin.webp (2000 × 1332 px) : salon avec cheminée allumée, photo de Vije Vijendranath sur Unsplash, https://unsplash.com/photos/a-living-room-filled-with-furniture-and-a-fire-place-cQeZDBoQrgs (original 6240 × 4160 px). Licence Unsplash (https://unsplash.com/license) : usage commercial gratuit, crédit affiché sur la photo (« Foto: Vije Vijendranath / Unsplash »). Choisie par Grammy le 30.12.2026 à la place de la maison sous la neige.
 - Même méthode que pour les couvertures v40 et v41 ; on peut la remplacer par le téléchargement « Download free » de la même page, sous le même nom.
 - Gardées dans le dossier, plus affichées : schneehaus.webp, flammen.webp, holzofen.webp.
+
+## DA v45 (30.12.2026)
+- Le crédit « Foto: … / Unsplash » n'est plus affiché sur la couverture, à la demande de Grammy. La licence Unsplash ne l'exige pas. Auteur et lien restent notés ici (v42) et dans data.js.
