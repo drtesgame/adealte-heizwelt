@@ -203,11 +203,11 @@ AW.SHOP = {
 /* Stimmungsfotos von Unsplash (Unsplash-Lizenz), direkt von images.unsplash.com eingebunden.
    Fällt ein Foto aus, bleibt die gezeichnete Szene sichtbar. Quellen: IMAGES.md */
 AW.SCENE_PHOTOS = {
-  cover: {  // v32: echtes Foto, Unsplash-Lizenz (kommerzielle Nutzung erlaubt), Woodstock NY, 2975 × 1984 px
-    src: 'https://images.unsplash.com/photo-1697807713050-b0e7d00956a2?ixlib=rb-4.1.0',
-    file: 'img/cover/holzofen.webp',  // 1311 × 875 px, aus der Unsplash-Fotoseite übernommen
-    by: 'Clay Banks', profile: 'https://unsplash.com/@claybanks', page: 'https://unsplash.com/photos/a-living-room-with-a-wood-stove-inside-of-it-dyJJIOLs63s',
-    alt: ['Holzhütte mit brennendem Holzofen', 'Chalet en bois avec un poêle allumé', 'Wooden cabin with a lit wood stove', 'Cabaña de madera con la estufa de leña encendida']
+  cover: {  // v40 (30.12.2026): Wahl des Inhabers, Unsplash-Lizenz (kommerzielle Nutzung erlaubt), Original 3888 × 2588 px; vorher holzofen.webp (Clay Banks), Datei bleibt
+    src: 'https://images.unsplash.com/photo-1507048947301-7afc2aca0edc?ixlib=rb-4.1.0',
+    file: 'img/cover/flammen.webp',  // 2000 × 1330 px, von der Unsplash-Fotoseite übernommen
+    by: 'Guido Jansen', profile: 'https://unsplash.com/@gxjansen', page: 'https://unsplash.com/photos/yellow-fire-digital-wallpaper-Nz-zAt4qiuU',
+    alt: ['Flammen eines Kaminfeuers vor schwarzem Hintergrund', 'Flammes d\'un feu de cheminée sur fond noir', 'Fireplace flames against a black background', 'Llamas de una chimenea sobre fondo negro']
   },
   hero: {
     src: 'https://images.unsplash.com/photo-1698933787134-af2d451985c7?ixid=M3wxMDE3MjIwfDB8MXxzZWFyY2h8NHx8ZmlyZXBsYWNlJTIwbGl2aW5nJTIwcm9vbSUyMHdpbnRlcnxlbnwwfHx8fDE3OTgwMzcyMDh8Mg&ixlib=rb-4.1.0',
