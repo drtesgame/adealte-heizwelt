@@ -234,7 +234,7 @@ V.home = () => {
   const I1 = '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>', I2 = '<path d="M1 16V5h13v11M14 9h4l4 4v3h-8"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>', I3 = '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>';
   const brands = [...new Set(AW.PRODUCTS.map(p => p.brand).filter(Boolean))];
   return { title: t('homeTitle'), html: `${promo}
-  <section class="herocov">${snowLayer()}<div class="cvimg">${coverImg('cover', 'eager')}</div>
+  <section class="herocov"><div class="cvimg">${coverImg('cover', 'eager')}</div>
     <div class="wrap cvwrap"><div class="htext"><span class="eyebrow">${t('eyebrow')}</span><h1 class="hrot" aria-label="${esc(t('heroH'))}"><span class="rw" aria-hidden="true">${t('heroH')}</span></h1>
       <p>${t('heroP')}</p>
       <div class="buy"><a class="btn big" href="#sortiment">${t('heroB1')} ${ARROW}</a><a class="btn ghost big" href="#kategorie-brennstoffe">${t('heroB2')}</a></div>
@@ -1079,6 +1079,7 @@ const trustStrip = () => {
   const one = it.map(([k, a, b]) => `<li><span><b>${t(a)}</b><small>${t(b)}</small></span></li>`).join('');
   return `<section class="trstrip" aria-label="${esc(t('trAria'))}"><div class="trtrack"><ul>${one}</ul><ul aria-hidden="true" inert>${one}</ul></div></section>`;
 };
+// v43 (30.12.2026): Schneefall auf Wunsch des Inhabers entfernt, Funktion wird nicht mehr aufgerufen
 const snowLayer = () => MOTION ? `<div class="snow" aria-hidden="true">${Array.from({ length: 42 }, (_, i) => {
   const x = (i * 37.7) % 100, sz = 2 + (i * 7) % 5, d = 9 + (i % 7) * 1.6, dl = -((i * 1.37) % d), dr = ((i % 5) - 2) * 18, o = 0.45 + (i % 4) * 0.13;
   return `<i style="--x:${x.toFixed(1)}%;--s:${sz}px;--d:${d.toFixed(1)}s;--dl:${dl.toFixed(1)}s;--dr:${dr}px;--o:${o.toFixed(2)}"></i>`;

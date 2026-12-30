@@ -769,20 +769,66 @@ footer .logo .brandmark{height:52px}
 
 /* v42 (30.12.2026) : en-tête anthracite avec le logo clair, pour que le logo se voie partout
    (sur un appareil en mode sombre, l'ancien en-tête devenait sombre et le logo anthracite disparaissait).
-   Pour revenir à l'ancien en-tête blanc : supprimer ce bloc jusqu'à « fin v42 ». */
+   v43 : désactivé à la demande de Grammy (site beige et blanc). Pour le remettre : ajouter class="hdark" sur la balise <html> de index.html. */
 .logo .bm-dark{display:none}
-header.top{background:#15171c;border-bottom:1px solid #2b2e35;backdrop-filter:none;color:#f2efe9}
-header.top .logo .bm-light{display:none}
-header.top .logo .bm-dark{display:block}
-header.top nav.cats a{color:#f2efe9}
-header.top nav.cats a:hover{background:rgba(255,255,255,.09)}
-header.top nav.cats a[aria-current]{background:rgba(255,122,77,.16);color:#ff9a76}
-header.top .icon{color:#f2efe9}
-header.top .icon:hover{background:rgba(255,255,255,.09)}
-header.top .langsel{background:#23262d;border-color:#363941;color:#f2efe9}
-header.top .langsel svg{color:#b9b4ab}
-header.top .langsel select{color:#f2efe9;color-scheme:dark}
-header.top.scrolled{box-shadow:0 10px 24px -14px rgba(0,0,0,.65)}
-.usp{border-bottom:1px solid #2b2e35}
-@media(max-width:1240px){header.top nav.cats{background:#15171c;border-bottom-color:#2b2e35}}
+.hdark header.top{background:#15171c;border-bottom:1px solid #2b2e35;backdrop-filter:none;color:#f2efe9}
+.hdark header.top .logo .bm-light{display:none}
+.hdark header.top .logo .bm-dark{display:block}
+.hdark header.top nav.cats a{color:#f2efe9}
+.hdark header.top nav.cats a:hover{background:rgba(255,255,255,.09)}
+.hdark header.top nav.cats a[aria-current]{background:rgba(255,122,77,.16);color:#ff9a76}
+.hdark header.top .icon{color:#f2efe9}
+.hdark header.top .icon:hover{background:rgba(255,255,255,.09)}
+.hdark header.top .langsel{background:#23262d;border-color:#363941;color:#f2efe9}
+.hdark header.top .langsel svg{color:#b9b4ab}
+.hdark header.top .langsel select{color:#f2efe9;color-scheme:dark}
+.hdark header.top.scrolled{box-shadow:0 10px 24px -14px rgba(0,0,0,.65)}
+.hdark .usp{border-bottom:1px solid #2b2e35}
+@media(max-width:1240px){.hdark header.top nav.cats{background:#15171c;border-bottom-color:#2b2e35}}
 /* fin v42 */
+
+/* v43 (30.12.2026) : site en beige et blanc, demande de Grammy. Le site reste clair même si l'appareil
+   du visiteur est en mode sombre, pour que le logo anthracite et sa flamme braise se voient toujours.
+   Anthracite #15171c et braise #b8321a / #c63d1c pour textes, boutons et accents.
+   Pour revenir aux couleurs d'avant : supprimer ce bloc jusqu'à « fin v43 » (et, pour l'en-tête anthracite, voir v42). */
+:root,:root[data-theme=dark]{color-scheme:light;
+--bg:#fffdf9;--soft:#f4ede2;--card:#ffffff;--ink:#15171c;--mute:#5d5850;--line:#e7ddcf;
+--blue:#b8321a;--warm:#b8321a}
+header.top{background:color-mix(in srgb,#fffdf9 96%,transparent);border-bottom:1px solid #e7ddcf;color:#15171c}
+header.top .logo .bm-light{display:block}
+header.top nav.cats a{color:#15171c}
+header.top nav.cats a[aria-current]{background:rgba(198,61,28,.1);color:#a8301a}
+header.top.scrolled{box-shadow:0 10px 24px -18px rgba(60,40,20,.35)}
+@media(max-width:1240px){header.top nav.cats{background:#fffdf9;border-bottom-color:#e7ddcf}}
+.usp{background:#efe5d6;color:#2a2620;animation:none;border-bottom:1px solid #e2d6c4}
+.usp::after{background:linear-gradient(100deg,transparent 35%,rgba(255,255,255,.55) 50%,transparent 65%)}
+.tqi a{color:#15171c}
+.tqd{background:rgba(21,23,28,.22)}
+.usp svg,.tqi svg{stroke:#c63d1c}
+.tqi.hl>span{background:linear-gradient(90deg,#15171c 0%,#15171c 35%,#c63d1c 50%,#15171c 65%,#15171c 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text}
+@media(prefers-reduced-motion:reduce){.tqi.hl>span{color:#15171c;background:none}}
+.herocov{background:#f4ede2;color:#15171c}
+.herocov p{color:#4a453d}
+.herocov .btn.ghost,.hero2 .btn.ghost{color:#15171c;border-color:rgba(21,23,28,.28);background:rgba(255,253,249,.6)}
+.herocov .btn.ghost:hover,.hero2 .btn.ghost:hover{background:#fffdf9}
+.eyebrow{background:rgba(198,61,28,.08);color:#a8301a;border-color:rgba(198,61,28,.3)}
+.cvimg::before{background:linear-gradient(90deg,#f4ede2 0%,#f4ede2 4%,rgba(244,237,226,.78) 20%,rgba(244,237,226,.18) 45%,rgba(244,237,226,0) 60%)}
+@media(max-width:860px){.cvimg::before{background:linear-gradient(0deg,#f4ede2 0%,rgba(244,237,226,0) 38%)}}
+.pickbar{box-shadow:0 24px 50px -30px rgba(60,40,20,.35)}
+.hero2{background:radial-gradient(70% 90% at 90% 20%,rgba(198,61,28,.1),transparent 62%),#f4ede2;color:#15171c}
+.hero2 p{color:#4a453d}
+.mood{background:radial-gradient(60% 80% at 100% 0%,rgba(198,61,28,.08),transparent 60%),#f4ede2;color:#15171c}
+.mood p{color:#4a453d}
+.rooms a{background:#fff;border-color:#e7ddcf;color:#15171c}
+.rooms a:hover{background:#fffaf3}
+.rtxt>span{color:#5d5850}
+.rooms .go{color:#a8301a}
+.moodart,.mood .collage a{box-shadow:0 24px 50px -28px rgba(60,40,20,.4)}
+footer{background:#efe5d6;color:#4a453d}
+footer a,footer h3,footer .logo{color:#15171c}
+footer .fine{border-top-color:#dccfbd}
+footer .logo .bm-dark{display:none}
+footer .logo .bm-light{display:block}
+.brands li{color:#2a2620}
+.heroticks{color:#3b372f}
+/* fin v43 */
