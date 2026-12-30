@@ -203,11 +203,11 @@ AW.SHOP = {
 /* Stimmungsfotos von Unsplash (Unsplash-Lizenz), direkt von images.unsplash.com eingebunden.
    Fällt ein Foto aus, bleibt die gezeichnete Szene sichtbar. Quellen: IMAGES.md */
 AW.SCENE_PHOTOS = {
-  cover: {  // v41 (30.12.2026): Wahl des Inhabers, Unsplash-Lizenz (kommerzielle Nutzung erlaubt), Original 2880 × 1863 px; vorher flammen.webp (Guido Jansen) und holzofen.webp (Clay Banks), Dateien bleiben
-    src: 'https://images.unsplash.com/photo-1519334684146-245b81e04575?ixlib=rb-4.1.0',
-    file: 'img/cover/schneehaus.webp',  // 2000 × 1299 px, von der Unsplash-Fotoseite übernommen
-    by: 'Vidar Nordli-Mathisen', profile: 'https://unsplash.com/@vidarnm', page: 'https://unsplash.com/photos/snow-coated-house-at-nighttime-Bc3NXyX2XMk',
-    alt: ['Verschneites Haus bei Nacht', 'Maison sous la neige, la nuit', 'Snow-covered house at night', 'Casa cubierta de nieve de noche']
+  cover: {  // v42 (30.12.2026): Wahl des Inhabers, Unsplash-Lizenz (kommerzielle Nutzung erlaubt), Original 6240 × 4160 px; frühere Titelbilder schneehaus.webp, flammen.webp, holzofen.webp bleiben
+    src: 'https://images.unsplash.com/photo-1717497043712-e197abe15c28?ixlib=rb-4.1.0',
+    file: 'img/cover/kamin.webp',  // 2000 × 1332 px, von der Unsplash-Fotoseite übernommen
+    by: 'Vije Vijendranath', profile: 'https://unsplash.com/photos/a-living-room-filled-with-furniture-and-a-fire-place-cQeZDBoQrgs', page: 'https://unsplash.com/photos/a-living-room-filled-with-furniture-and-a-fire-place-cQeZDBoQrgs',
+    alt: ['Wohnzimmer mit brennendem Kaminfeuer und gestapeltem Holz', 'Salon avec un feu de cheminée et du bois empilé', 'Living room with a lit fireplace and stacked firewood', 'Salón con la chimenea encendida y leña apilada']
   },
   hero: {
     src: 'https://images.unsplash.com/photo-1698933787134-af2d451985c7?ixid=M3wxMDE3MjIwfDB8MXxzZWFyY2h8NHx8ZmlyZXBsYWNlJTIwbGl2aW5nJTIwcm9vbSUyMHdpbnRlcnxlbnwwfHx8fDE3OTgwMzcyMDh8Mg&ixlib=rb-4.1.0',

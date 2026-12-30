@@ -764,5 +764,25 @@ footer .logo .brandmark{height:52px}
 .rating .rbar{display:none}
 @media(max-width:600px){.crate{font-size:12px;gap:4px}.crate .stars{font-size:12.5px}.crate .csrc{display:none}}
 
-/* v41 (30.12.2026) : couverture « maison sous la neige » (Vidar Nordli-Mathisen / Unsplash) */
-.cvimg img.unsp{object-position:50% 55%}
+/* v42 (30.12.2026) : couverture « salon et feu de cheminée » (Vije Vijendranath / Unsplash), cadrée sur le feu */
+.cvimg img.unsp{object-position:40% 45%}
+
+/* v42 (30.12.2026) : en-tête anthracite avec le logo clair, pour que le logo se voie partout
+   (sur un appareil en mode sombre, l'ancien en-tête devenait sombre et le logo anthracite disparaissait).
+   Pour revenir à l'ancien en-tête blanc : supprimer ce bloc jusqu'à « fin v42 ». */
+.logo .bm-dark{display:none}
+header.top{background:#15171c;border-bottom:1px solid #2b2e35;backdrop-filter:none;color:#f2efe9}
+header.top .logo .bm-light{display:none}
+header.top .logo .bm-dark{display:block}
+header.top nav.cats a{color:#f2efe9}
+header.top nav.cats a:hover{background:rgba(255,255,255,.09)}
+header.top nav.cats a[aria-current]{background:rgba(255,122,77,.16);color:#ff9a76}
+header.top .icon{color:#f2efe9}
+header.top .icon:hover{background:rgba(255,255,255,.09)}
+header.top .langsel{background:#23262d;border-color:#363941;color:#f2efe9}
+header.top .langsel svg{color:#b9b4ab}
+header.top .langsel select{color:#f2efe9;color-scheme:dark}
+header.top.scrolled{box-shadow:0 10px 24px -14px rgba(0,0,0,.65)}
+.usp{border-bottom:1px solid #2b2e35}
+@media(max-width:1240px){header.top nav.cats{background:#15171c;border-bottom-color:#2b2e35}}
+/* fin v42 */

@@ -158,3 +158,8 @@ Toujours sans photo : German Pellets, Excellent, Olimp et la palette générique
 - img/cover/schneehaus.webp (2000 × 1299 px) : « Snow », photo de Vidar Nordli-Mathisen sur Unsplash, https://unsplash.com/photos/snow-coated-house-at-nighttime-Bc3NXyX2XMk (original 2880 × 1863 px). Licence Unsplash (https://unsplash.com/license) : usage commercial gratuit, crédit non obligatoire mais affiché sur la photo (« Foto: Vidar Nordli-Mathisen / Unsplash »). Choisie par Grammy le 30.12.2026 à la place des flammes.
 - Même méthode que pour les flammes (capture de la page Unsplash, rognée) ; on peut la remplacer par le téléchargement « Download free » de la même page, sous le même nom.
 - Gardées dans le dossier, plus affichées : img/cover/flammen.webp (Guido Jansen) et img/cover/holzofen.webp (Clay Banks).
+
+## v42 (30.12.2026) : couverture remplacée par le salon avec feu de cheminée
+- img/cover/kamin.webp (2000 × 1332 px) : salon avec cheminée allumée, photo de Vije Vijendranath sur Unsplash, https://unsplash.com/photos/a-living-room-filled-with-furniture-and-a-fire-place-cQeZDBoQrgs (original 6240 × 4160 px). Licence Unsplash (https://unsplash.com/license) : usage commercial gratuit, crédit affiché sur la photo (« Foto: Vije Vijendranath / Unsplash »). Choisie par Grammy le 30.12.2026 à la place de la maison sous la neige.
+- Même méthode que pour les couvertures v40 et v41 ; on peut la remplacer par le téléchargement « Download free » de la même page, sous le même nom.
+- Gardées dans le dossier, plus affichées : schneehaus.webp, flammen.webp, holzofen.webp.
