@@ -748,3 +748,18 @@ footer .logo .brandmark{height:52px}
 .logo:hover .brandmark{opacity:.85}
 @media(max-width:520px){.logo .brandmark{height:38px}}
 @media(max-width:380px){.logo .brandmark{height:32px}}
+
+/* v39 (30.12.2026) : notes en étoiles sur les cartes et la fiche (avis publiés par des tiers, source affichée) */
+.stars{position:relative;display:inline-block;width:5.4em;height:1.08em;flex:none;line-height:0;vertical-align:middle}
+.stars svg{position:absolute;left:0;top:0;width:5.4em;height:1.08em;max-width:none;max-height:none}
+.stars .s0 path{fill:light-dark(#dcd8d0,#3a3e46)}
+.stars .sfill{position:absolute;left:0;top:0;height:100%;overflow:hidden;display:block}
+.stars .s1 path{fill:#e8a10c}
+.crate{display:flex;align-items:center;gap:6px;min-height:22px;margin:4px 0 2px;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden}
+.crate .stars{font-size:15px}
+.crate b{color:var(--ink);font-weight:700}
+.crate .csrc{font-size:11.5px;overflow:hidden;text-overflow:ellipsis}
+.crate .csrc::before{content:"·";margin-right:6px}
+.rating .stars{font-size:19px}
+.rating .rbar{display:none}
+@media(max-width:600px){.crate{font-size:12px;gap:4px}.crate .stars{font-size:12.5px}.crate .csrc{display:none}}

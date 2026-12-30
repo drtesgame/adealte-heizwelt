@@ -66,10 +66,19 @@ const isFreight = p => !!(p.pellets || p.freight);  // Palettenware bis zur Bord
 /* v36: veröffentlichte Bewertung eines Dritten mit Quelle, Datum und Hinweis (§ 5b Abs. 3 UWG); keine eigene Shop-Bewertung */
 const nfmt = (n, d = 0) => new Intl.NumberFormat(LOC(), { minimumFractionDigits: d, maximumFractionDigits: d }).format(n);
 const dLong = iso => new Intl.DateTimeFormat(LOC(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(iso + 'T00:00:00Z'));
+/* v39: Sterne (SVG, keine Emojis) für veröffentlichte Bewertungen Dritter, auf Karten und Produktseite */
+const STAR = 'M12 2.4l2.95 6.1 6.65.85-4.9 4.6 1.3 6.6L12 17.25l-6 3.3 1.3-6.6-4.9-4.6 6.65-.85z';
+const starRow = cls => `<svg class="${cls}" viewBox="0 0 120 24" aria-hidden="true">${[0, 1, 2, 3, 4].map(i => `<path transform="translate(${i * 24} 0)" d="${STAR}"/>`).join('')}</svg>`;
+const stars = v => `<span class="stars" aria-hidden="true">${starRow('s0')}<span class="sfill" style="width:${Math.round(v / 5 * 1000) / 10}%">${starRow('s1')}</span></span>`;
+function cardRating(p) {
+  const r = (AW.RATINGS || {})[p.slug];
+  if (!r) return '<div class="crate crate-none" aria-hidden="true"></div>';
+  return `<div class="crate">${stars(r.value)}<b>${nfmt(r.value, 1)}</b><span class="ccount">(${nfmt(r.count)})</span><span class="csrc">${esc(r.source)}</span><span class="sr">${t('rateOf', nfmt(r.value, 1))}, ${r.count === 1 ? t('rateN1') : t('rateN', nfmt(r.count))}, ${esc(r.source)}</span></div>`;
+}
 function rating(p) {
   const r = (AW.RATINGS || {})[p.slug]; if (!r) return '';
   const from = t(r.maker ? 'rateFromMaker' : 'rateFrom', esc(r.source), dLong(r.date)) + (r.note ? ` (${esc(txt(r.note))})` : '');
-  return `<div class="rating"><span class="rbar" aria-hidden="true"><span style="width:${Math.round(r.value / 5 * 100)}%"></span></span><b>${t('rateOf', nfmt(r.value, 1))}</b><span class="rcount">${r.count === 1 ? t('rateN1') : t('rateN', nfmt(r.count))}</span>
+  return `<div class="rating">${stars(r.value)}<b>${t('rateOf', nfmt(r.value, 1))}</b><span class="rcount">${r.count === 1 ? t('rateN1') : t('rateN', nfmt(r.count))}</span>
     <span class="rsrc">${from}. ${t('rateNote')}</span></div>`;
 }
 const packText = (p, v) => v.bags ? t(v.packWord === 'Pakete' ? 'packsOf' : 'bagsOf', v.bags, v.bagKg) : v.pack ? txt(v.pack) : '';
@@ -176,7 +185,7 @@ function card(p) {
   return `<article class="card">
     <div class="pic">${visual}${p.brand ? `<span class="brandpill">${esc(p.brand)}</span>` : ''}${dots(p)}</div>
     <div class="body"><span class="kind">${esc(kindOf(p))}${p.variants.length > 1 && p.variantLabel === 'Farbe' ? ` · ${t('nColors', p.variants.length)}` : ''}</span>
-    <a class="name" href="#produkt-${p.slug}">${esc(pName(p))}</a>${priceBlock(p, v)}${out ? `<span class="out">${t('soldOut')}</span>` : ''}
+    <a class="name" href="#produkt-${p.slug}">${esc(pName(p))}</a>${cardRating(p)}${priceBlock(p, v)}${out ? `<span class="out">${t('soldOut')}</span>` : ''}
     <span class="cardfoot">${!out && p.variants.length === 1 ? `<button class="qadd" data-act="qadd" data-slug="${p.slug}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><path d="M14 2v6M11 5h6"/></svg>${t('addCart')}</button>` : `<span class="more">${p.variants.length > 1 ? (p.variantLabel === 'Farbe' ? t('chooseColor') : t('chooseOpt')) : t('view')}</span>`}</span></div>${p.pellets ? `<span class="badge">${t('delivIncl')}</span>` : ''}</article>`;
 }
 const nProd = n => n === 1 ? t('nProduct1') : t('nProducts', n);
