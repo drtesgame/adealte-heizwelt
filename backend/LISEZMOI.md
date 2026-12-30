@@ -100,6 +100,8 @@ Le guide pas à pas pour le propriétaire est dans le Claude Doc « Mettre Adeal
 
 Le même serveur Express tourne sur Cloudflare Workers, dans l'offre gratuite. Mise en ligne : guide « Mettre Adealte Heizwelt en ligne » (Neon + Cloudflare).
 
+Mise en ligne automatique : à chaque envoi sur `main`, GitHub Actions (`.github/workflows/deploy.yml`) lance `npx wrangler deploy` dans `backend/`. Il faut deux secrets du dépôt GitHub : `CLOUDFLARE_API_TOKEN` (jeton « Modifier Cloudflare Workers ») et `CLOUDFLARE_ACCOUNT_ID`. On peut aussi la relancer à la main : Actions > Deploy > Run workflow.
+
 | Fichier | Rôle |
 | --- | --- |
 | `wrangler.jsonc` | configuration du Worker : fichiers statiques (`dist/`), tâche planifiée toutes les 6 h, variables non secrètes |
