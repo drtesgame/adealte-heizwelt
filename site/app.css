@@ -741,3 +741,10 @@ label .eta{display:inline;margin:0 0 0 4px}
 /* crédit photo visible : la sélection recouvre désormais le bas de la couverture */
 @media(min-width:601px){.herocov .ucred{top:14px;bottom:auto}}
 @media(max-width:600px){.swatches.photo{gap:8px}.swatches.photo .sw{width:calc((100% - 32px)/5);height:auto;aspect-ratio:1;max-width:68px;border-radius:12px}}
+
+/* v38 (30.12.2026) : nouveau logo « Signature Heizwelt » (choix du propriétaire) ; anciens fichiers gardés dans img/brand */
+.logo .brandmark{display:block;height:46px;width:auto;flex:none}
+footer .logo .brandmark{height:52px}
+.logo:hover .brandmark{opacity:.85}
+@media(max-width:520px){.logo .brandmark{height:38px}}
+@media(max-width:380px){.logo .brandmark{height:32px}}

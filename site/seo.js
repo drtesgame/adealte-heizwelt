@@ -109,7 +109,7 @@ window.AW = window.AW || {};
     if (!ok) { title = I('nfTitle', l); desc = tt('homeD', l); }
     else if (r === 'start' || r === 'sortiment') {
       title = `${SITE}: ${tt('homeT', l)}`; desc = tt('homeD', l);
-      out.jsonld.push({ '@context': 'https://schema.org', '@type': 'OnlineStore', name: SITE, url: abs(origin, toPath('start', l)), logo: abs(origin, '/img/brand/logo-adealte-heizwelt-hell.png'), ...(AW.OWNER && AW.OWNER.mail ? { email: AW.OWNER.mail } : {}) });
+      out.jsonld.push({ '@context': 'https://schema.org', '@type': 'OnlineStore', name: SITE, url: abs(origin, toPath('start', l)), logo: abs(origin, '/img/brand/logo-heizwelt.png'), ...(AW.OWNER && AW.OWNER.mail ? { email: AW.OWNER.mail } : {}) });
       out.jsonld.push({ '@context': 'https://schema.org', '@type': 'WebSite', name: SITE, url: abs(origin, toPath('start', l)), inLanguage: LOC[l] });
       out.image = '/img/cover/holzofen.webp';
     } else if (r.startsWith('kategorie-')) {
