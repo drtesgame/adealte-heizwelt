@@ -2,7 +2,7 @@
 /* Legt Kategorien, Produkte, Varianten und Fotos aus site/data.js an.
    Bestehende Preise und Bestände bleiben erhalten; mit --reset werden sie überschrieben. */
 const { load } = require('./siteData');
-const { tx, pool } = require('./db');
+const { tx, end } = require('./db');
 
 const LANGS = ['de', 'fr', 'en', 'es'];
 const obj = v => Array.isArray(v) ? Object.fromEntries(LANGS.map((l, i) => [l, v[i] ?? v[0]])) : Object.fromEntries(LANGS.map(l => [l, v]));
@@ -50,4 +50,4 @@ async function seed({ reset = false } = {}) {
   console.log(`Katalog eingespielt: ${AW.PRODUCTS.length} Produkte${reset ? ' (Preise und Bestände zurückgesetzt)' : ''}.`);
 }
 module.exports = { seed };
-if (require.main === module) seed({ reset: process.argv.includes('--reset') }).then(() => pool.end()).catch(e => { console.error(e); process.exit(1); });
+if (require.main === module) seed({ reset: process.argv.includes('--reset') }).then(() => end()).catch(e => { console.error(e); process.exit(1); });

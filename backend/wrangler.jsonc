@@ -1,0 +1,34 @@
+// Cloudflare Workers: Adealte Heizwelt (Shop, API und Back-Office in einem Worker).
+// Passt in das kostenlose Angebot von Cloudflare. Geheime Werte (DATABASE_URL, BANK_IBAN, ADMIN_PASSWORD …)
+// stehen NICHT hier, sondern als Secrets im Cloudflare-Dashboard (Worker > Einstellungen > Variablen und Secrets).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "adealte-heizwelt",
+  "main": "worker/index.mjs",
+  "compatibility_date": "2025-09-15",
+  "compatibility_flags": ["nodejs_compat"],
+  // Vor jedem Hochladen: Daten des Fronts bündeln und dist/ füllen
+  "build": { "command": "node scripts/build-worker.js" },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "not_found_handling": "none"
+  },
+  // iconv-lite und vm lassen sich auf Workers nicht nutzen; die Ersatzdateien decken ab, was der Shop braucht
+  "alias": {
+    "iconv-lite": "./worker/shims/iconv-lite.js",
+    "vm": "./worker/shims/vm.js"
+  },
+  // Alle 6 Stunden: abgelaufene Sitzungen, Codes und alte Anmeldeversuche löschen
+  "triggers": { "crons": ["17 */6 * * *"] },
+  "vars": {
+    "NODE_ENV": "production",
+    "RUNTIME": "cloudflare",
+    "DATABASE_SSL": "verify"
+  },
+  // Im Dashboard gesetzte Werte beim Hochladen nicht löschen
+  "keep_vars": true,
+  "observability": { "enabled": true },
+  "send_metrics": false
+}

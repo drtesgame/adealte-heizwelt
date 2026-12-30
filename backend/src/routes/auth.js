@@ -37,7 +37,7 @@ r.post('/register', ah(async (req, res) => {
   const d = { anrede: str(b.anrede, 20), vorname: str(b.vorname, 100), nachname: str(b.nachname, 100), email: str(b.email, 254).toLowerCase(), pw: typeof b.pw === 'string' ? b.pw : '' };
   if (!SAL.includes(d.anrede) || !d.vorname || !d.nachname) return bad(res, 'name');
   if (!mailOk(d.email)) return bad(res, 'email');
-  if (d.pw.length < 8 || d.pw.length > 200) return bad(res, 'password');
+  if (d.pw.length < 10 || d.pw.length > 200) return bad(res, 'password');
   if (b.ok !== true) return bad(res, 'terms');
   if (await S.limited(req, 'register', d.email)) return bad(res, 'rate_limited', 429);
   const exists = await q('SELECT 1 FROM customers WHERE lower(email)=$1', [d.email]);
@@ -46,6 +46,7 @@ r.post('/register', ah(async (req, res) => {
     [d.anrede, d.vorname, d.nachname, d.email, await S.hashPassword(d.pw), lang(b.lang)]);
   await S.createSession(res, { customerId: c.rows[0].id });
   await sendVerify(c.rows[0]).catch(e => console.error('verify mail', e.message));
+  await require('../stats').signup(require('../stats').whoOf(req)).catch(e => console.error('stats', e.message)); // nur Zahl je Tag und Herkunft
   res.status(201).json({ me: await meOf(c.rows[0].id) });
 }));
 
@@ -55,6 +56,7 @@ r.post('/login', ah(async (req, res) => {
   const c = await q('SELECT id, password_hash FROM customers WHERE lower(email)=$1', [email]);
   const ok = await S.verifyPassword(pw, c.rows[0]?.password_hash);
   if (!ok) return bad(res, 'invalid_login', 401); // gleiche Antwort für unbekannte E-Mail und falsches Passwort
+  if (S.needsRehash(c.rows[0].password_hash)) await q('UPDATE customers SET password_hash=$1 WHERE id=$2', [await S.hashPassword(pw), c.rows[0].id]);
   await S.createSession(res, { customerId: c.rows[0].id });
   res.json({ me: await meOf(c.rows[0].id) });
 }));
@@ -104,7 +106,7 @@ r.post('/forgot', ah(async (req, res) => {
 
 r.post('/reset', ah(async (req, res) => {
   const t = str(req.body?.token, 200); const pw = req.body?.pw;
-  if (typeof pw !== 'string' || pw.length < 8 || pw.length > 200) return bad(res, 'password');
+  if (typeof pw !== 'string' || pw.length < 10 || pw.length > 200) return bad(res, 'password');
   const hash = await S.hashPassword(pw);
   const ok = await tx(async c => {
     const k = await c.query(`UPDATE email_tokens SET used_at=now() WHERE token_hash=$1 AND purpose='reset' AND used_at IS NULL AND expires_at > now() RETURNING customer_id`, [S.sha(t)]);

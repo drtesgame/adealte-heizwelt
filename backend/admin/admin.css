@@ -1,4 +1,4 @@
-:root{color-scheme:light;--ink:#0a1a2e;--mute:#516173;--line:#dde5ee;--blue:#0094c6;--soft:#f2f6fa;--bad:#b91c1c;--ok:#166534}
+:root{color-scheme:light;--ink:#15171c;--mute:#5d5850;--line:#e7ddcf;--blue:#b8321a;--soft:#f4ede2;--bad:#b91c1c;--ok:#166534;--s1:#257de0;--s2:#f47230;--s3:#00b894}
 *{box-sizing:border-box}
 body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--soft)}
 header{display:flex;justify-content:space-between;align-items:center;padding:12px 20px;background:var(--ink);color:#fff}
@@ -20,3 +20,21 @@ input[type=number]{width:110px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 details summary{cursor:pointer}
 label{display:block;font-weight:600;margin:10px 0 4px}
+/* Tableau de bord */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px}
+.kpi b{display:block;font-size:26px;line-height:1.2}
+.kpi span{font-size:13px;color:var(--mute)}
+.chart{position:relative}
+.chart svg{display:block;width:100%;height:auto}
+.chart .tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;font-size:13px;padding:6px 9px;border-radius:8px;white-space:nowrap;transform:translate(-50%,-110%)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:4px 0 8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.bar{height:8px;border-radius:4px;background:var(--s1)}
+.demo{background:#fff1a8;color:#5a4500;border-radius:12px;padding:10px 14px;font-weight:600;margin-bottom:14px}
+.pill{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--soft);color:var(--mute)}
+.pill.ok{background:#dcfce7;color:var(--ok)}
+button.ghost2{background:#fff;color:var(--ink);border:1px solid var(--line)}
+button[aria-pressed=true]:not(nav button){background:var(--ink);color:#fff}
+textarea{font:inherit}

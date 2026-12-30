@@ -455,6 +455,8 @@ const payD = () => t('payOnlyD');
 V.kasse = () => {
   const lines = cartLines(); const u = me();
   if (!lines.length) return { title: t('checkout'), html: `<div class="wrap empty">${lead(t('cartEmpty'))}<p><a class="btn" href="#start">${t('keepShop')}</a></p></div>` };
+  // Statistik für das Back-Office: Kasse geöffnet (einmal je Seitenaufruf, anonym, ohne Cookie)
+  if (API && !SV.ckSent) { SV.ckSent = true; api('POST', '/stats/checkout').catch(() => {}); }
   const pel = lines.some(l => !l.device);
   const ck = S.get('checkout', {}); const a = ck.adr || {};
   const T = totals(lines, u, ck.ship, ck.first);
@@ -476,7 +478,8 @@ V.kasse = () => {
     <div class="two"><form data-form="adresse" novalidate>
     ${saved.length ? `<fieldset><legend>${t('savedAdr')}</legend>${saved.map((s, i) => `<label class="radio"><input type="radio" name="saved" value="${i}" data-act="useAdr" data-i="${i}"> ${esc(s.vorname)} ${esc(s.nachname)}, ${esc(s.strasse)}, ${esc(s.plz)} ${esc(s.ort)}</label>`).join('')}</fieldset>` : ''}
     <fieldset><legend>${t('contactRow')}</legend><div><label for="k_email">${t('email')}</label><input id="k_email" name="email" type="email" autocomplete="email" value="${esc(ck.email || (u ? u.email : ''))}" required></div>
-      <p class="small" style="margin-top:6px">${t('emailNote')}</p></fieldset>
+      <p class="small" style="margin-top:6px">${t('emailNote')}</p>
+      ${API ? `<label class="check"><input type="checkbox" name="erinnerung" id="k_erinnerung" ${ck.erinnerung ? 'checked' : ''}> ${t('ckRemind')}</label><p class="small" style="margin-top:4px">${t('ckRemindNote')}</p>` : ''}</fieldset>
     <fieldset><legend>${t('shipAdr')}</legend>
       <div class="row">${f('vorname', t('first'), true, 'autocomplete="given-name"')}${f('nachname', t('last'), true, 'autocomplete="family-name"')}</div>
       ${f('strasse', t('street'), true, 'autocomplete="street-address"')}
@@ -533,9 +536,12 @@ async function loadLastOrder() {
   if (SV.loadingLast) return; SV.loadingLast = true;
   const qp = new URLSearchParams(location.search), ref = S.get('lastRef', null) || {};
   const nr = qp.get('nr') || ref.num;
+  // t: Link aus der E-Mail (Bestellbestätigung oder Antwort im Nachrichtenbereich)
+  const k = qp.get('t') || (ref.num === nr ? ref.key : '');
   try {
-    const r = nr ? await api('POST', '/orders/view', { nr, k: ref.num === nr ? ref.key : '' }) : { status: 404 };
+    const r = nr ? await api('POST', '/orders/view', { nr, k }) : { status: 404 };
     SV.lastOrder = r.status === 200 ? r.body.order : false;
+    if (r.status === 200 && qp.get('t')) S.set('lastRef', { num: r.body.order.num, key: qp.get('t') });
   } finally { SV.loadingLast = false; }
   if (qp.get('nr')) history.replaceState(null, '', PATHS ? href('bestellt') : location.pathname + '#bestellt');
   if (curRoute() === 'bestellt') rerender();
@@ -549,7 +555,45 @@ V.bestellt = () => {
   if (!o) return V.notfound();
   return { title: t('thanks'), html: `<div class="wrap">${lead(t('thanks'), `${t('orderNo', esc(o.num))} · ${when(o.date)}`)}
     ${API ? '' : `<p class="note ok">${t('thanksNote')}</p>`}
-    ${payBox(o)}${orderView(o)}${accAfter(o)}<p style="margin-top:20px"><a class="btn" href="#start">${t('keepShop')}</a></p></div>` };
+    ${payBox(o)}${API ? msgBox(o) : ''}${orderView(o)}${accAfter(o)}<p style="margin-top:20px"><a class="btn" href="#start">${t('keepShop')}</a></p></div>` };
+};
+/* Nachrichten zur Bestellung: Fragen zur Lieferung, Überweisungsbeleg (JPG, PNG, HEIC, PDF bis 3 MB) */
+const msgKey = o => { const ref = S.get('lastRef', null) || {}; return ref.num === o.num ? ref.key : ''; };
+async function loadMsgs(o) {
+  if (SV.msgLoading) return; SV.msgLoading = true;
+  try { const r = await api('POST', '/orders/messages/list', { nr: o.num, k: msgKey(o) }); SV.msgs = { num: o.num, list: r.status === 200 ? r.body.messages : [] }; }
+  finally { SV.msgLoading = false; }
+  if (curRoute() === 'bestellt') rerender();
+}
+function msgBox(o) {
+  if (!SV.msgs || SV.msgs.num !== o.num) { loadMsgs(o); return `<div class="panel" style="margin-bottom:16px"><h3 style="margin-top:0">${t('msgH')}</h3><p>${t('loading')}</p></div>`; }
+  const fileUrl = f => `${API}/orders/messages/file/${f.id}?nr=${encodeURIComponent(o.num)}&k=${encodeURIComponent(msgKey(o))}`;
+  const list = SV.msgs.list.map(m => `<div class="msg ${m.from === 'admin' ? 'shop' : 'me'}"><p class="small"><b>${m.from === 'admin' ? 'Adealte Heizwelt' : t('msgYou')}</b> · ${when(m.date)}</p>
+    ${m.body ? `<p style="white-space:pre-wrap;margin:4px 0">${esc(m.body)}</p>` : ''}${m.file ? `<p style="margin:4px 0"><a href="${fileUrl(m.file)}" download>${esc(m.file.name)}</a> <span class="small">(${Math.max(1, Math.round(m.file.size / 1024))} KB)</span></p>` : ''}</div>`).join('');
+  return `<div class="panel" style="margin-bottom:16px"><h3 style="margin-top:0">${t('msgH')}</h3><p class="small">${t('msgIntro')}</p>
+    ${list || `<p class="small">${t('msgNone')}</p>`}
+    <form data-form="msg" data-nr="${esc(o.num)}" novalidate><label for="m_body">${t('msgPh')}</label><textarea id="m_body" name="body" rows="3" maxlength="2000"></textarea>
+      <label for="m_file">${t('msgFile')} <span class="small">${t('optional')}</span></label><input id="m_file" name="file" type="file" accept=".jpg,.jpeg,.png,.heic,.pdf,image/jpeg,image/png,image/heic,application/pdf">
+      <p class="small">${t('msgPayNote')}</p><button class="btn" type="submit">${t('msgSend')}</button><div class="err" role="alert"></div></form></div>`;
+}
+async function sendMsg(f) {
+  const o = SV.lastOrder; if (!o) return;
+  const body = (f.elements.body.value || '').trim(); const file = f.elements.file.files[0];
+  if (!body && !file) return err(f, t('msgEmpty'));
+  if (file && file.size > 3 * 1024 * 1024) return err(f, t('eFileBig'));
+  const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
+  try {
+    let r;
+    if (file) {
+      if (!SV.csrf) SV.csrf = (await api('GET', '/csrf')).body.token;
+      const qs = new URLSearchParams({ nr: o.num, k: msgKey(o), name: file.name, note: body });
+      const x = await fetch(`${API}/orders/messages/file?${qs}`, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': file.type || 'application/octet-stream', 'X-CSRF-Token': SV.csrf }, body: file });
+      let b = {}; try { b = await x.json(); } catch (e) {}
+      r = { status: x.status, body: b };
+    } else r = await api('POST', '/orders/messages', { nr: o.num, k: msgKey(o), body });
+    if (r.status !== 201) return err(f, t(r.status === 415 ? 'eFileType' : r.status === 413 ? 'eFileBig' : ERR[r.body.error] || 'eServer'));
+    SV.msgs = { num: o.num, list: r.body.messages }; toast(t(file ? 'msgFileSent' : 'msgSent')); rerender();
+  } finally { btn.disabled = false; }
 };
 function payBox(o) {
   if (!/Überweisung/.test(o.pay || '')) return '';
@@ -591,7 +635,7 @@ V.konto = () => {
       <label for="r_anrede">${t('salutation')}</label><select id="r_anrede" name="anrede" required><option value="">${t('choose')}</option>${salOpts('')}</select>
       <div class="row"><div><label for="r_vn">${t('first')}</label><input id="r_vn" name="vorname" autocomplete="given-name" required></div><div><label for="r_nn">${t('last')}</label><input id="r_nn" name="nachname" autocomplete="family-name" required></div></div>
       <label for="r_email">${t('email')}</label><input id="r_email" name="email" type="email" autocomplete="email" required>
-      <label for="r_pw">${t('pwMin')}</label><input id="r_pw" name="pw" type="password" autocomplete="new-password" minlength="8" required>
+      <label for="r_pw">${t('pwMin')}</label><input id="r_pw" name="pw" type="password" autocomplete="new-password" minlength="10" required>
       <label class="check"><input type="checkbox" id="r_ok" name="ok" required> <span>${t('readOk')}</span></label>
       <button class="btn wide" type="submit">${t('createAcc')}</button><div class="err" role="alert"></div></form></div></div>` };
   if (API && SV.orders === null && tab === 'bestellungen') { loadOrders(); }
@@ -616,7 +660,7 @@ V.konto = () => {
       <button class="btn" type="submit">${t('save')}</button><div class="err" role="alert"></div></form>
     <form class="panel" data-form="password" novalidate><h3>${t('changePw')}</h3>
       <label for="pw_old">${t('curPw')}</label><input id="pw_old" name="old" type="password" autocomplete="current-password" required>
-      <label for="pw_new">${t('newPw')}</label><input id="pw_new" name="neu" type="password" autocomplete="new-password" minlength="8" required>
+      <label for="pw_new">${t('newPw')}</label><input id="pw_new" name="neu" type="password" autocomplete="new-password" minlength="10" required>
       <button class="btn" type="submit" style="margin-top:14px">${t('changePw')}</button><div class="err" role="alert"></div></form></div>`;
   if (tab === 'datenschutz') body = `<div class="panes"><div class="panel"><h3>${t('exportH')}</h3><p>${t('exportP')}</p>
       <button class="btn ghost" data-act="export">${exportOpen ? t('exportHide') : t('exportShow')}</button>
@@ -636,7 +680,7 @@ V['passwort-vergessen'] = () => ({ title: t('forgotH'), html: `<div class="wrap"
   <p style="margin-top:16px"><a href="#konto">${t('backLogin')}</a></p></div>` });
 
 V['passwort-neu'] = () => ({ title: t('newPwH'), html: `<div class="wrap" style="max-width:560px">${lead(t('newPwH'))}
-  <form class="panel" data-form="reset" novalidate><label for="n_pw">${t('pwMin')}</label><input id="n_pw" name="pw" type="password" autocomplete="new-password" minlength="8" required>
+  <form class="panel" data-form="reset" novalidate><label for="n_pw">${t('pwMin')}</label><input id="n_pw" name="pw" type="password" autocomplete="new-password" minlength="10" required>
   <button class="btn wide" type="submit" style="margin-top:14px">${t('newPwBtn')}</button><div class="err" role="alert"></div></form></div>` });
 
 V.kontakt = () => ({ title: t('contactH'), html: `<div class="wrap legal">${lead(t('contactH'))}
@@ -901,6 +945,7 @@ const SF = {
   }
 };
 
+SF.msg = sendMsg; // Nachrichten zur Bestellung (nur mit Server)
 const F = {
   async login(f) {
     const d = trimAll(data(f)); const u = users().find(x => x.email.toLowerCase() === (d.email || '').toLowerCase());
@@ -912,7 +957,7 @@ const F = {
     const d = trimAll(data(f));
     if (!d.anrede || !d.vorname || !d.nachname) return err(f, t('eName'));
     if (!mailOk(d.email)) return err(f, t('eEmail'));
-    if ((d.pw || '').length < 8) return err(f, t('ePw'));
+    if ((d.pw || '').length < 10) return err(f, t('ePw'));
     if (!d.ok) return err(f, t('eOk'));
     const all = users();
     if (all.some(x => x.email.toLowerCase() === d.email.toLowerCase())) return err(f, t('eExists'));
@@ -933,7 +978,9 @@ const F = {
     let first;
     if (API) { const r = await api('POST', '/orders/quote', { items: cartLines().map(l => ({ slug: l.slug, v: l.v, qty: l.qty })), email: d.email, adr }); first = r.status === 200 ? !!r.body.first : undefined; }
     else first = !S.get('orders', []).some(o => o.items.some(i => isFuel(BYSLUG[i.slug] || {})) && (o.email.toLowerCase() === d.email.toLowerCase() || (o.adr.plz === adr.plz && normStreet(o.adr.strasse) === normStreet(adr.strasse))));
-    S.set('checkout', { email: d.email, adr, pay: d.pay || PAYS[0][0], ship: d.ship === 'express' ? 'express' : 'standard', merken: !!d.merken, first }); step = 'pruefen'; rerender(); window.scrollTo(0, 0);
+    // Warenkorb für den Inhaber festhalten (Back-Office); Erinnerung nur mit angekreuzter Einwilligung
+    if (API) api('POST', '/carts', { items: cartLines().map(l => ({ slug: l.slug, v: l.v, qty: l.qty })), email: d.email, vorname: adr.vorname, nachname: adr.nachname, telefon: adr.telefon, ort: adr.ort, lang: LANG, consent: !!d.erinnerung }).catch(() => {});
+    S.set('checkout', { email: d.email, adr, pay: d.pay || PAYS[0][0], ship: d.ship === 'express' ? 'express' : 'standard', merken: !!d.merken, erinnerung: !!d.erinnerung, first }); step = 'pruefen'; rerender(); window.scrollTo(0, 0);
   },
   order(f) {
     const lines = cartLines(); const u = me(); const ck = S.get('checkout', null);
@@ -964,7 +1011,7 @@ const F = {
   async password(f) {
     const d = data(f); const u = me();
     if (await hash(d.old, u.email.toLowerCase()) !== u.pw) return err(f, t('eOldPw'));
-    if ((d.neu || '').length < 8) return err(f, t('eNewPw'));
+    if ((d.neu || '').length < 10) return err(f, t('eNewPw'));
     const h = await hash(d.neu, u.email.toLowerCase()); updateMe(x => { x.pw = h; }); f.reset(); toast(t('tPw'));
   },
   kontakt(f) {

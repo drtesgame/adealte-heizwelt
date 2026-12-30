@@ -7,20 +7,58 @@ const scrypt = promisify(crypto.scrypt);
 const PROD = process.env.NODE_ENV === 'production';
 const SESSION_DAYS = 30, ADMIN_HOURS = 8;
 
-/* ---------- Passwörter (scrypt) ---------- */
+/* ---------- Passwörter ----------
+   Zwei Verfahren:
+   - scrypt (N=16384): Standard unter Node (Render, eigener Server). Braucht rund 45 ms Rechenzeit.
+   - PBKDF2-SHA256 über WebCrypto: Standard auf Cloudflare Workers. Das kostenlose Angebot erlaubt nur 10 ms Rechenzeit
+     je Anfrage, scrypt passt dort nicht hinein. PBKDF2_ITER legt die Zahl der Durchläufe fest (Standard 25 000, rund 5 ms; höchstens 100 000).
+   PASSWORD_HASH=scrypt oder pbkdf2 erzwingt ein Verfahren (z. B. nach einem Wechsel auf Cloudflare Workers Paid: scrypt).
+   Bei jeder erfolgreichen Anmeldung wird ein älteres oder schwächeres Verfahren automatisch auf das aktuelle umgestellt. */
 const N = 16384, R = 8, P = 1, LEN = 64;
+const KIND = () => ((process.env.PASSWORD_HASH || (process.env.RUNTIME === 'cloudflare' ? 'pbkdf2' : 'scrypt')).toLowerCase() === 'pbkdf2' ? 'pbkdf2' : 'scrypt');
+const ITER = () => Math.min(Math.max(Math.round(Number(process.env.PBKDF2_ITER) || 25000), 10000), 100000);
+async function pbkdf2(pw, salt, it) {
+  const subtle = globalThis.crypto.subtle;
+  const key = await subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
+  return Buffer.from(await subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: it }, key, 256));
+}
 async function hashPassword(pw) {
   const salt = crypto.randomBytes(16);
+  if (KIND() === 'pbkdf2') {
+    const it = ITER();
+    const h = await pbkdf2(String(pw), salt, it);
+    return ['pbkdf2-sha256', it, salt.toString('base64'), h.toString('base64')].join('$');
+  }
   const h = await scrypt(pw, salt, LEN, { N, r: R, p: P });
-  return `scrypt$${N}$${R}$${P}$${salt.toString('base64')}$${h.toString('base64')}`;
+  return ['scrypt', N, R, P, salt.toString('base64'), h.toString('base64')].join('$');
 }
-const DUMMY = 'scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAAA==$' + Buffer.alloc(64).toString('base64');
+const ZERO16 = Buffer.alloc(16).toString('base64');
+const DUMMY = () => (KIND() === 'pbkdf2'
+  ? ['pbkdf2-sha256', ITER(), ZERO16, Buffer.alloc(32).toString('base64')].join('$')
+  : ['scrypt', 16384, 8, 1, ZERO16, Buffer.alloc(64).toString('base64')].join('$'));
 /* Gleiche Laufzeit, ob es das Konto gibt oder nicht */
 async function verifyPassword(pw, stored) {
-  const [alg, n, r, p, salt, hash] = (stored || DUMMY).split('$');
-  if (alg !== 'scrypt') return false;
-  const h = await scrypt(String(pw || ''), Buffer.from(salt, 'base64'), LEN, { N: +n, r: +r, p: +p });
-  return crypto.timingSafeEqual(h, Buffer.from(hash, 'base64')) && !!stored;
+  const parts = (stored || DUMMY()).split('$');
+  let h, want;
+  if (parts[0] === 'pbkdf2-sha256' && parts.length === 4) {
+    const it = Number(parts[1]); if (!(it >= 1000 && it <= 100000)) return false;
+    want = Buffer.from(parts[3], 'base64'); h = await pbkdf2(String(pw || ''), Buffer.from(parts[2], 'base64'), it);
+  } else if (parts[0] === 'scrypt' && parts.length === 6) {
+    want = Buffer.from(parts[5], 'base64');
+    h = await scrypt(String(pw || ''), Buffer.from(parts[4], 'base64'), LEN, { N: Number(parts[1]), r: Number(parts[2]), p: Number(parts[3]) });
+  } else return false;
+  return h.length === want.length && crypto.timingSafeEqual(h, want) && !!stored;
+}
+/* true, wenn der gespeicherte Wert nicht dem aktuellen Verfahren entspricht (wird nach der Anmeldung neu berechnet) */
+function needsRehash(stored) {
+  const p = String(stored || '').split('$');
+  if (KIND() === 'pbkdf2') return p[0] !== 'pbkdf2-sha256' || Number(p[1]) < ITER();
+  return p[0] !== 'scrypt' || Number(p[1]) < N;
+}
+/* Zwei geheime Werte in gleicher Zeit vergleichen (z. B. ADMIN_PASSWORD) */
+function sameSecret(a, b) {
+  const x = crypto.createHash('sha256').update(String(a || '')).digest(), y = crypto.createHash('sha256').update(String(b || '')).digest();
+  return crypto.timingSafeEqual(x, y) && !!b;
 }
 
 /* ---------- Tokens ---------- */
@@ -119,9 +157,10 @@ function issueCsrf(req, res) {
 
 /* ---------- Begrenzung der Versuche (in der Datenbank) ---------- */
 /* [max je IP, Minuten, max je E-Mail-Adresse (verteilte Angriffe auf ein Konto)] */
-const LIMITS = { login: [10, 15, 10], register: [5, 60], forgot: [5, 60, 3], admin_login: [5, 15, 5], withdraw: [10, 60, 5], contact: [5, 60], verify_resend: [3, 60], order: [30, 60, 10], email_change: [5, 60] };
+const LIMITS = { message: [20, 60, 15], cart: [30, 60, 20], login: [10, 15, 10], register: [5, 60], forgot: [5, 60, 3], admin_login: [5, 15, 5], withdraw: [10, 60, 5], contact: [5, 60], verify_resend: [3, 60], order: [30, 60, 10], email_change: [5, 60] };
 /* req.ip beachtet „trust proxy“ (1 Proxy bei Render): der Kunde kann die Adresse nicht über X-Forwarded-For fälschen */
-const ipOf = req => req.ip || req.socket.remoteAddress || '?';
+/* Auf Cloudflare setzt der Rand des Netzes CF-Connecting-IP selbst; der Kunde kann den Wert nicht vorgeben. */
+const ipOf = req => (process.env.RUNTIME === 'cloudflare' ? req.headers['cf-connecting-ip'] : null) || req.ip || req.socket?.remoteAddress || '?';
 async function limited(req, kind, email) {
   const [max, min, maxMail] = LIMITS[kind];
   const ip = ipOf(req); const mail = email ? String(email).toLowerCase().slice(0, 200) : null;
@@ -144,4 +183,4 @@ function headers(req, res, next) {
   next();
 }
 
-module.exports = { firstVisit, fvSign, fvSecret, ipOf, hashPassword, verifyPassword, newToken, sha, code8, parseCookies, setCookie, createSession, destroySession, sessionMiddleware, requireCustomer, requireAdmin, csrf, issueCsrf, limited, headers, PROD };
+module.exports = { firstVisit, fvSign, fvSecret, ipOf, hashPassword, verifyPassword, needsRehash, sameSecret, newToken, sha, code8, parseCookies, setCookie, createSession, destroySession, sessionMiddleware, requireCustomer, requireAdmin, csrf, issueCsrf, limited, headers, PROD };

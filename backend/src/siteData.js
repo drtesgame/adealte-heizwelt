@@ -1,13 +1,16 @@
 'use strict';
-/* Liest die Kataloge und Texte des Fronts (site/*.js) ein, damit Back end und Front dieselben Daten nutzen. */
-const fs = require('fs');
+/* Liest die Kataloge und Texte des Fronts (site/*.js) ein, damit Back end und Front dieselben Daten nutzen.
+   Auf Cloudflare gibt es weder Dateisystem noch vm: dort liefert worker/index.mjs die fertigen Daten mit setBundle(). */
 const path = require('path');
-const vm = require('vm');
 
-const SITE = process.env.SITE_DIR || path.join(__dirname, '..', '..', 'site');
+// Ordner des Fronts (nur unter Node; auf Cloudflare gibt es __dirname nicht)
+const SITE = process.env.SITE_DIR || (typeof __dirname === 'string' ? path.join(__dirname, '..', '..', 'site') : '/site');
 let cache = null;
+let html = null;
+function setBundle(b) { cache = b.AW; html = b.indexHtml; }
 function load() {
   if (cache) return cache;
+  const fs = require('fs'); const vm = require('vm');
   const ctx = { console };
   ctx.window = ctx; // wie im Browser: window ist das globale Objekt
   vm.createContext(ctx);
@@ -17,4 +20,8 @@ function load() {
   cache = ctx.AW;
   return cache;
 }
-module.exports = { load, SITE };
+function indexHtml() {
+  if (html == null) html = require('fs').readFileSync(path.join(SITE, 'index.html'), 'utf8');
+  return html;
+}
+module.exports = { load, indexHtml, setBundle, SITE };

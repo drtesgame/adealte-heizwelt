@@ -910,3 +910,6 @@ footer .logo .bm-light{display:block}
 @media(prefers-reduced-motion:reduce){[data-theme=dark] .tqi.hl>span{color:#fff;background:none}}
 .two:has(.pband) .sum .firsthint{display:none}
 /* fin v45 */
+
+/* Nachrichten zur Bestellung */
+.msg{border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:0 0 8px}.msg.shop{background:var(--soft)}.msg.me{margin-left:24px}

@@ -7,7 +7,7 @@ API, base de données et back-office de la boutique, construits d'après le cahi
 | Point du cahier | Où |
 | --- | --- |
 | Catalogue, variantes, photos, TVA 7 % / 19 %, prix au kg | `migrations/001_init.sql`, `src/catalog.js` ; données reprises de `site/data.js` par `npm run seed` |
-| Comptes (Anrede obligatoire, mot de passe ≥ 8, scrypt), sessions en cookie HttpOnly, seule l'empreinte SHA-256 en base | `src/security.js`, `src/routes/auth.js` |
+| Comptes (Anrede obligatoire, mot de passe ≥ 10, scrypt sous Node, PBKDF2-SHA256 sur Cloudflare, mise à niveau à la connexion), sessions en cookie HttpOnly, seule l'empreinte SHA-256 en base | `src/security.js`, `src/routes/auth.js` |
 | CSRF, limitation des tentatives (10 connexions / 15 min, 5 inscriptions / h), même réponse pour e-mail inconnu ou mauvais mot de passe | `src/security.js` |
 | K1 mot de passe oublié (lien unique, 30 min, réponse identique), K2 confirmation de l'e-mail | `src/routes/auth.js` |
 | C2 bon de bienvenue : créé à la confirmation de l'e-mail, 10 % / 24 h, utilisé une seule fois dans la transaction de commande | `src/routes/auth.js`, `src/routes/orders.js` |
@@ -95,3 +95,27 @@ Le guide pas à pas pour le propriétaire est dans le Claude Doc « Mettre Adeal
   - `visitPercent` 10 % sur tout pendant `visitHours` 12 h depuis la première visite. L'heure de la première visite est dans un cookie signé `aw_fv` (clé `visitSecret` dans `shop_settings`) : le client ne peut ni la prolonger ni la relancer.
   - `firstOrderPercent` 15 % **sur les granulés et les briquettes de bois** (choix du propriétaire, 30.12.2026 ; les autres articles gardent leur prix ou les 10 % s'ils sont encore valables) de la première commande de combustible avec au moins une palette entière de granulés ou de briquettes (`firstOrderPalletKg` 900 kg ; briquettes = produits de type « Holzbriketts »). « Première » = aucune commande précédente contenant des granulés ou des briquettes avec la même e-mail, la même adresse (rue normalisée + code postal) ou le même compte ; commandes annulées et paiements en ligne abandonnés exclus.
   - L'ancien bon de bienvenue (`voucherPercent`) est à 0, donc désactivé.
+
+## Cloudflare Workers (version en ligne depuis le 30.12.2026)
+
+Le même serveur Express tourne sur Cloudflare Workers, dans l'offre gratuite. Mise en ligne : guide « Mettre Adealte Heizwelt en ligne » (Neon + Cloudflare).
+
+| Fichier | Rôle |
+| --- | --- |
+| `wrangler.jsonc` | configuration du Worker : fichiers statiques (`dist/`), tâche planifiée toutes les 6 h, variables non secrètes |
+| `worker/index.mjs` | point d'entrée : une connexion à la base par requête, mise en place automatique (migrations + catalogue) à la première requête API d'une nouvelle version, comptage des visites après la réponse |
+| `scripts/build-worker.js` | lancé par wrangler avant chaque envoi : regroupe les données du front, `index.html` et les migrations dans `worker/gen/`, remplit `dist/` (fichiers publics + back-office + `_headers`) |
+| `worker/shims/` | remplaçants de `iconv-lite` et `vm`, inutilisables sur Workers |
+| `test/worker.sh` | lance `wrangler dev` sur une base de test vide et passe `test/smoke.js` contre lui |
+
+Secrets (dans Cloudflare, jamais dans le dépôt) : `DATABASE_URL`, `PUBLIC_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` (jusqu'à la première connexion admin, qui crée le compte), `BANK_HOLDER`, `BANK_IBAN`, `BANK_BIC`, `ADMIN_NOTIFY_EMAIL`, `RESEND_API_KEY`, `MAIL_FROM`. Facultatif : `PBKDF2_ITER`, `PASSWORD_HASH=scrypt` (avec Workers Paid).
+
+Limites gratuites prises en compte : 10 ms de calcul par requête (d'où PBKDF2 25 000 tours, environ 5 ms), pièces jointes dans Neon (R2 exige une carte), relances et nettoyage dans la tâche planifiée.
+
+## Tableau de bord, clients, paniers, conversations (30.12.2026)
+
+- `src/stats.js` : visites et visiteurs par jour, pays et région (Cloudflare), caisse ouverte, comptes créés. Aucune IP ni cookie : empreinte SHA-256 avec un sel du jour, effacée le lendemain. `GET /api/admin/stats?from&to`.
+- `src/routes/adminCustomers.js` : fiches clients (comptes et invités), export CSV, paniers sans commande, relance unique avec accord (case « Erinnerung per E-Mail erlauben », UWG § 7), désinscription, journal des consultations (`admin_access_log`).
+- `src/routes/carts.js` : panier enregistré à la caisse dès l'e-mail donné ; relance automatique à 24 h, désactivée par défaut.
+- `src/routes/messages.js` : messages par commande (lien avec jeton dans l'e-mail de confirmation, aussi sans compte), justificatif de virement JPG/PNG/HEIC/PDF ≤ 3 Mo (type vérifié sur le contenu), téléchargement seulement ; un justificatif ne marque jamais la commande payée.
+- Aperçu du back-office avec données inventées : `scripts/admin-demo.js` (jamais servi par la boutique).

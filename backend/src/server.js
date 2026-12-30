@@ -8,14 +8,16 @@ const { migrate } = require('./migrate');
 const { purge } = require('./jobs');
 const { SITE, load } = require('./siteData');
 const seo = require('./seo');
+const stats = require('./stats');
 
 /* Text-Dateien (JS, CSS, SVG, HTML) gzip-komprimiert ausliefern, im Speicher zwischengespeichert. Spart rund 75 % der Datenmenge. */
 const TYPES = { js: 'application/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml' };
 const zcache = new Map();
+const ON_CF = () => process.env.RUNTIME === 'cloudflare';
 function sendText(req, res, type, body, etag) {
   res.setHeader('Content-Type', type); res.setHeader('Vary', 'Accept-Encoding');
   if (etag) { res.setHeader('ETag', etag); if (req.headers['if-none-match'] === etag) return res.status(304).end(); }
-  if (/\bgzip\b/.test(req.headers['accept-encoding'] || '') && body.length > 1024) {
+  if (!ON_CF() && /\bgzip\b/.test(req.headers['accept-encoding'] || '') && body.length > 1024) {
     const key = etag || null; let z = key && zcache.get(key);
     if (!z) { z = zlib.gzipSync(body, { level: 9 }); if (key) zcache.set(key, z); }
     res.setHeader('Content-Encoding', 'gzip'); return res.send(z);
@@ -38,6 +40,8 @@ function createApp() {
   app.disable('x-powered-by');
   app.set('trust proxy', Number(process.env.TRUST_PROXY || 1));  // 1 = nur Render davor; 2 = Vercel leitet /api an Render weiter
   app.use(S.headers);
+  // x-aw-country / x-aw-region setzt nur worker/index.mjs (aus request.cf); unter Node nie vom Kunden übernehmen
+  if (!ON_CF()) app.use((req, res, next) => { delete req.headers['x-aw-country']; delete req.headers['x-aw-region']; next(); });
   app.use(express.json({ limit: '100kb' }));
 
   // Front im API-Modus: config.js schaltet site/app.js auf den Server um
@@ -50,13 +54,16 @@ function createApp() {
   api.use('/', require('./routes/public'));
   api.use('/auth', require('./routes/auth').router);
   api.use('/account', require('./routes/account'));
+  api.use('/orders/messages', require('./routes/messages').customer);
   api.use('/orders', require('./routes/orders'));
+  api.use('/carts', require('./routes/carts'));
   api.use('/reviews', require('./routes/reviews'));
   api.use('/admin', require('./routes/admin'));
   api.use((req, res) => res.status(404).json({ error: 'not_found' }));
   app.use('/api', api);
 
-  app.use('/admin', (req, res, next) => { res.setHeader('X-Robots-Tag', 'noindex, nofollow'); res.setHeader('Cache-Control', 'no-store'); next(); }, express.static(path.join(__dirname, '..', 'admin'), { index: 'index.html' }));
+  // Back-Office-Dateien: auf Cloudflare liefert sie worker/index.mjs aus den statischen Assets aus
+  if (!ON_CF()) app.use('/admin', (req, res, next) => { res.setHeader('X-Robots-Tag', 'noindex, nofollow'); res.setHeader('Cache-Control', 'no-store'); next(); }, express.static(path.join(__dirname, '..', 'admin'), { index: 'index.html' }));
 
   // Seiten mit echten Adressen (/produkt/…, /kategorie/…, /fr/…): jede bekommt ihren eigenen <head> (Titel, Beschreibung,
   // kanonische Adresse, hreflang, Produktdaten). Nur im Livebetrieb (NODE_ENV=production) dürfen Suchmaschinen indexieren.
@@ -69,18 +76,26 @@ function createApp() {
     if (r.redirect) { const q = req.originalUrl.indexOf('?'); return res.redirect(301, r.redirect + (q >= 0 ? req.originalUrl.slice(q) : '')); }
     res.status(r.status).setHeader('Cache-Control', 'no-cache');
     if (r.status !== 200) res.setHeader('X-Robots-Tag', 'noindex');
+    // Besucherzählung für das Back-Office (auf Cloudflare zählt worker/index.mjs nach der Antwort)
+    else if (!ON_CF() && req.method === 'GET' && !/prefetch|prerender/i.test(String(req.headers['sec-purpose'] || req.headers.purpose || '')))
+      stats.visit(stats.whoOf(req)).catch(e => console.error('stats', e.message));
     sendText(req, res, 'text/html; charset=utf-8', Buffer.from(r.html));
   });
 
   // Nur die Dateien des Shops ausliefern, keine internen Notizen (LISEZMOI.md, IMAGES.md, SPECS.md …)
-  const PUBLIC_EXT = /\.(js|css|webp|png|jpe?g|svg|ico|woff2?|txt|webmanifest)$/i;
-  app.use((req, res, next) => {
-    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
-    if (req.path.split('/').some(seg => seg.startsWith('.')) || !PUBLIC_EXT.test(req.path)) return res.status(404).type('text/plain').send('Nicht gefunden');
-    if (/\.(js|css|svg)$/i.test(req.path)) return sendStatic(req, res, next);
-    next();
-  });
-  app.use(express.static(SITE, { index: false, maxAge: S.PROD ? '1h' : 0 }));
+  if (!ON_CF()) {
+    const PUBLIC_EXT = /\.(js|css|webp|png|jpe?g|svg|ico|woff2?|txt|webmanifest)$/i;
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+      if (req.path.split('/').some(seg => seg.startsWith('.')) || !PUBLIC_EXT.test(req.path)) return res.status(404).type('text/plain').send('Nicht gefunden');
+      if (/\.(js|css|svg)$/i.test(req.path)) return sendStatic(req, res, next);
+      next();
+    });
+    app.use(express.static(SITE, { index: false, maxAge: S.PROD ? '1h' : 0 }));
+  } else {
+    // Auf Cloudflare kommen Bilder, Skripte und Stile aus den statischen Assets; was dort fehlt, gibt es nicht
+    app.use((req, res) => res.status(404).type('text/plain').send('Nicht gefunden'));
+  }
 
   app.use((err, req, res, next) => {
     console.error(err);

@@ -33,7 +33,7 @@ r.post('/password', ah(async (req, res) => {
   const { old, neu } = req.body || {};
   const c = await q('SELECT password_hash FROM customers WHERE id=$1', [req.customerId]);
   if (!(await S.verifyPassword(old, c.rows[0]?.password_hash))) return bad(res, 'old_password', 403);
-  if (typeof neu !== 'string' || neu.length < 8 || neu.length > 200) return bad(res, 'password');
+  if (typeof neu !== 'string' || neu.length < 10 || neu.length > 200) return bad(res, 'password');
   await q('UPDATE customers SET password_hash=$1 WHERE id=$2', [await S.hashPassword(neu), req.customerId]);
   await q(`UPDATE email_tokens SET used_at=now() WHERE customer_id=$1 AND purpose='reset' AND used_at IS NULL`, [req.customerId]);
   // andere Sitzungen beenden, aktuelle behalten

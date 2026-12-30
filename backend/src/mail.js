@@ -6,7 +6,8 @@ const { load } = require('./siteData');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const outbox = []; // für Tests
 async function send({ to, subject, html }) {
-  const t = process.env.MAIL_TRANSPORT || 'log';
+  // Ohne Angabe: Resend, sobald RESEND_API_KEY gesetzt ist, sonst nur Protokoll (es geht keine E-Mail hinaus)
+  const t = process.env.MAIL_TRANSPORT || (process.env.RESEND_API_KEY ? 'resend' : 'log');
   if (t === 'resend') {
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -18,6 +19,12 @@ async function send({ to, subject, html }) {
   }
   outbox.push({ to, subject, html });
   if (outbox.length > 50) outbox.shift();
+  // MAIL_TRANSPORT=dbtest: nur für die Tests gegen den Cloudflare-Server (wrangler dev). Im Livebetrieb abgeschaltet.
+  if (t === 'dbtest' && process.env.NODE_ENV !== 'production') {
+    const { q } = require('./db');
+    await q('CREATE TABLE IF NOT EXISTS test_outbox (id bigserial PRIMARY KEY, to_addr text, subject text, html text, created_at timestamptz DEFAULT now())');
+    await q('INSERT INTO test_outbox (to_addr, subject, html) VALUES ($1,$2,$3)', [to, subject, html]);
+  }
   console.log(`[mail] an ${to}: ${subject}`);
 }
 
@@ -31,7 +38,7 @@ function verifyMail(lang, name, token) {
   const link = `${base()}/?verify=${encodeURIComponent(token)}`;
   return {
     subject: pick(lang, ['Bitte bestätige deine E-Mail-Adresse', 'Veuillez confirmer votre adresse e-mail', 'Please confirm your email address', 'Confirma tu correo electrónico']),
-    html: wrap(`<p>${pick(lang, ['Hallo', 'Bonjour', 'Hello', 'Hola'])} ${esc(name)},</p><p>${pick(lang, ['bitte bestätige deine E-Mail-Adresse. Danach startet dein Willkommensgutschein.', 'veuillez confirmer votre adresse e-mail. Votre bon de bienvenue démarre ensuite.', 'please confirm your email address. Your welcome voucher starts after that.', 'confirma tu correo electrónico. Después empieza tu cupón de bienvenida.'])}</p><p><a href="${esc(link)}">${esc(link)}</a></p>`)
+    html: wrap(`<p>${pick(lang, ['Hallo', 'Bonjour', 'Hello', 'Hola'])} ${esc(name)},</p><p>${pick(lang, ['bitte bestätige deine E-Mail-Adresse.', 'veuillez confirmer votre adresse e-mail.', 'please confirm your email address.', 'confirma tu correo electrónico.'])}</p><p><a href="${esc(link)}">${esc(link)}</a></p>`)
   };
 }
 function resetMail(lang, token) {
@@ -62,6 +69,7 @@ function orderMail(lang, o) {
       ${(o.discount_parts && o.discount_parts.length ? o.discount_parts : o.discount_cents ? [{ kind: o.discount_kind, percent: null, cents: o.discount_cents }] : []).map(x => `<tr><td>${discLabel(lang, x)}</td><td style="text-align:right">−${eur(x.cents, lang)}</td></tr>`).join('')}
       <tr><td>${pick(lang, o.shipping_method === 'express' ? ['Expressversand (2–3 Werktage)', 'Livraison express (2 à 3 jours ouvrables)', 'Express delivery (2–3 working days)', 'Envío exprés (2–3 días laborables)'] : ['Standardversand (5–7 Werktage)', 'Livraison standard (5 à 7 jours ouvrables)', 'Standard delivery (5–7 working days)', 'Envío estándar (5–7 días laborables)'])}</td><td style="text-align:right">${o.shipping_cents ? eur(o.shipping_cents, lang) : pick(lang, ['kostenlos', 'gratuite', 'free', 'gratis'])}</td></tr>
       <tr><td><b>${pick(lang, ['Gesamtsumme', 'Total', 'Total', 'Total'])}</b></td><td style="text-align:right"><b>${eur(o.total_cents, lang)}</b></td></tr>${vat}</table>
+      ${o.msg_token ? `<p>${pick(lang, ['Fragen zur Lieferung oder Überweisungsbeleg senden:', 'Une question sur la livraison ou un justificatif de virement à envoyer :', 'Questions about delivery, or a transfer receipt to send:', '¿Preguntas sobre la entrega o un justificante de transferencia?'])} <a href="${base()}/bestellt?nr=${encodeURIComponent(o.order_number)}&amp;t=${encodeURIComponent(o.msg_token)}">${pick(lang, ['Nachricht schreiben', 'Écrire un message', 'Write a message', 'Escribir un mensaje'])}</a></p>` : ''}
       <hr><h2>${esc(legal.agb.title)}</h2>${legal.agb.html}<hr><h2>${esc(legal.widerruf.title)}</h2>${legal.widerruf.html}`)
   };
 }
@@ -77,6 +85,34 @@ function bankMail(lang, o) {
   return { subject: pick(lang, ['Bankverbindung für deine Bestellung', 'Coordonnées bancaires pour votre commande', 'Bank details for your order', 'Datos bancarios de tu pedido']) + ' ' + o.order_number, html: wrap(payBlock(lang, o)) };
 }
 /* Einladung zur Bewertung nach der Lieferung (nur Kunden mit Bestellung, Einmal-Link) */
+/* Nachrichten zu einer Bestellung */
+function adminMessageMail(num, text, hasFile) {
+  return {
+    subject: `Neue Nachricht zur Bestellung ${num}${hasFile ? ' (mit Anhang)' : ''}`,
+    html: wrap(`<p>Zur Bestellung <b>${esc(num)}</b> ist eine Nachricht eingegangen${hasFile ? ' mit einem Anhang' : ''}:</p><blockquote style="border-left:3px solid #e7ddcf;margin:0;padding:4px 12px;white-space:pre-wrap">${esc(text)}</blockquote>
+      <p>Antworten im Back-Office unter „Conversations“. Ein Überweisungsbeleg ist kein Zahlungseingang: Bestellung erst als bezahlt markieren, wenn das Geld auf dem Konto ist.</p>`)
+  };
+}
+function customerMessageMail(lang, num, name, text, link) {
+  return {
+    subject: pick(lang, ['Neue Nachricht zu deiner Bestellung', 'Nouveau message concernant votre commande', 'New message about your order', 'Nuevo mensaje sobre tu pedido']) + ' ' + num,
+    html: wrap(`<p>${pick(lang, ['Hallo', 'Bonjour', 'Hello', 'Hola'])}${name ? ' ' + esc(name) : ''},</p><blockquote style="border-left:3px solid #e7ddcf;margin:0;padding:4px 12px;white-space:pre-wrap">${esc(text)}</blockquote>
+      <p><a href="${link}">${pick(lang, ['Antworten oder Beleg senden', 'Répondre ou envoyer un justificatif', 'Reply or send a receipt', 'Responder o enviar un justificante'])}</a></p>`)
+  };
+}
+/* Erinnerung an den Warenkorb: nur mit Einwilligung, einmal, mit Abmeldelink (UWG § 7) */
+function cartReminderMail(lang, c) {
+  const unsub = `${base()}/api/carts/unsubscribe?t=${encodeURIComponent(c.token)}`;
+  const rows = (c.items || []).map(i => `<tr><td style="padding:4px 12px 4px 0">${i.qty} × ${esc(i.name)}${i.label && i.label !== 'Standard' ? ', ' + esc(i.label) : ''}</td><td style="padding:4px 0;text-align:right">${eur(i.price_cents * i.qty, lang)}</td></tr>`).join('');
+  return {
+    subject: pick(lang, ['Dein Warenkorb bei Adealte Heizwelt', 'Votre panier chez Adealte Heizwelt', 'Your basket at Adealte Heizwelt', 'Tu cesta en Adealte Heizwelt']),
+    html: wrap(`<p>${pick(lang, ['Hallo', 'Bonjour', 'Hello', 'Hola'])}${c.name ? ' ' + esc(c.name) : ''},</p>
+      <p>${pick(lang, ['du hattest diese Artikel an der Kasse. Wie gewünscht erinnern wir dich einmal daran.', 'vous aviez ces articles à la caisse. Comme vous l\'avez accepté, nous vous le rappelons une fois.', 'you had these items at the checkout. As you agreed, we are reminding you once.', 'tenías estos artículos en la caja. Como aceptaste, te lo recordamos una vez.'])}</p>
+      <table style="border-collapse:collapse">${rows}</table>
+      <p><a href="${base()}/warenkorb">${pick(lang, ['Zum Shop', 'Aller à la boutique', 'Go to the shop', 'Ir a la tienda'])}</a></p>
+      <p style="font-size:13px;color:#667">${pick(lang, ['Preise können sich seit deinem Besuch geändert haben. Keine Erinnerungen mehr:', 'Les prix ont pu changer depuis votre visite. Ne plus recevoir de rappels :', 'Prices may have changed since your visit. No more reminders:', 'Los precios pueden haber cambiado desde tu visita. No recibir más recordatorios:'])} <a href="${unsub}">${pick(lang, ['abmelden', 'se désinscrire', 'unsubscribe', 'darse de baja'])}</a></p>`)
+  };
+}
 function reviewMail(lang, num, token) {
   const link = `${base()}/bewerten?review=${encodeURIComponent(token)}`;
   return {
@@ -97,4 +133,4 @@ function withdrawalMail(lang, w) {
     html: wrap(`<p>${pick(lang, ['Wir haben deinen Widerruf erhalten.', 'Nous avons reçu votre rétractation.', 'We have received your withdrawal.', 'Hemos recibido tu desistimiento.'])}</p><p>${esc(w.order_number)} · ${esc(new Date(w.created_at).toLocaleString('de-DE', { timeZone: 'Europe/Berlin' }))}</p>${w.items ? `<p>${esc(w.items)}</p>` : ''}`)
   };
 }
-module.exports = { send, outbox, verifyMail, resetMail, orderMail, shippedMail, withdrawalMail, bankMail, reviewMail };
+module.exports = { adminMessageMail, customerMessageMail, cartReminderMail, send, outbox, verifyMail, resetMail, orderMail, shippedMail, withdrawalMail, bankMail, reviewMail };

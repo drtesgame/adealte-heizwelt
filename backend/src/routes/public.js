@@ -41,4 +41,11 @@ r.post('/withdrawals', ah(async (req, res) => {
   res.status(201).json({ ok: true, at: new Date(w.created_at).getTime() });
 }));
 
+/* Kasse geöffnet: für die Statistik im Back-Office, einmal je Besucher und Tag, anonym */
+r.post('/stats/checkout', ah(async (req, res) => {
+  const st = require('../stats');
+  await st.checkout(st.whoOf(req));
+  res.status(204).end();
+}));
+
 module.exports = r;

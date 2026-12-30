@@ -19,6 +19,8 @@ async function ownOrder(req, nr, key) {
   const o = r.rows[0]; if (!o) return null;
   if (req.customerId && o.customer_id === req.customerId) return o;
   if (k && o.view_key_hash && S.sha(k).equals(o.view_key_hash)) return o;
+  // Link aus der E-Mail (Bestellbestätigung, Antworten im Nachrichtenbereich)
+  if (k && o.msg_token && k.length === o.msg_token.length && require('crypto').timingSafeEqual(Buffer.from(k), Buffer.from(o.msg_token))) return o;
   return null;
 }
 
@@ -78,7 +80,7 @@ function pctOf(set, cp, first, visit) {
 r.post('/quote', ah(async (req, res) => {
   const items = cleanItems(req.body?.items);
   if (!items) return bad(res, 'items');
-  const { pool } = require('../db');
+  const pool = { query: require('../db').q };
   const lines = await loadLines(pool, items, false);
   const set = await settings();
   const cp = await activeCoupon(pool, req.customerId, false);
@@ -149,6 +151,8 @@ r.post('/', ah(async (req, res) => {
   const mail = M.orderMail(lg, { ...o, items: result.lines.map(l => ({ qty: l.qty, name: l.name[lg] || l.name.de, variant_label: l.label.de === 'Standard' ? '' : (l.label[lg] || l.label.de), unit_price_cents: l.unit_price_cents })) });
   await M.send({ to: email, ...mail }).catch(e => console.error('order mail', e.message));
   const [shaped] = await ordersFor('o.id=$1', [o.id]);
+  // Gespeicherter Warenkorb dieser E-Mail-Adresse gilt jetzt als bestellt (keine Erinnerung mehr)
+  await q('UPDATE carts SET ordered_at = now() WHERE lower(email) = $1 AND ordered_at IS NULL', [email]);
   res.status(201).json({ order: shaped, key: viewKey, redirect: null });
 }));
 
@@ -162,3 +166,4 @@ r.post('/view', ah(async (req, res) => {
 
 module.exports = r;
 module.exports.PAYMENTS = PAYMENTS;
+module.exports.helpers = { cleanItems, loadLines };

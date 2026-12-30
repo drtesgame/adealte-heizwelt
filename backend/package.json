@@ -2,7 +2,7 @@
   "name": "adealtewarm-backend",
   "version": "1.0.0",
   "private": true,
-  "description": "Back end der Boutique Adealtewarm: API, Datenbank, Back-Office",
+  "description": "Back end der Boutique Adealte Heizwelt: API, Datenbank, Back-Office (Node oder Cloudflare Workers)",
   "type": "commonjs",
   "engines": {
     "node": ">=20"
@@ -14,10 +14,17 @@
     "create-admin": "node scripts/create-admin.js",
     "purge": "node src/jobs.js",
     "test": "node test/smoke.js",
-    "build:static": "node scripts/build-static.js"
+    "build:static": "node scripts/build-static.js",
+    "build:worker": "node scripts/build-worker.js",
+    "dev:worker": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test:worker": "sh test/worker.sh"
   },
   "dependencies": {
     "express": "4.21.2",
     "pg": "8.13.1"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
   }
 }

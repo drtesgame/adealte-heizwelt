@@ -2,9 +2,7 @@
 /* Seiten mit eigenem <head> ausliefern: Titel, Beschreibung, kanonische Adresse, Sprachversionen (hreflang),
    Produktdaten (JSON-LD) und ein kurzer Inhalt für Suchmaschinen. Die Angaben kommen aus site/seo.js,
    dieselbe Datei, die der Browser beim Blättern nutzt. */
-const fs = require('fs');
-const path = require('path');
-const { load, SITE } = require('./siteData');
+const { load, indexHtml } = require('./siteData');
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ld = o => JSON.stringify(o).replace(/</g, '\\u003c');
@@ -51,8 +49,7 @@ function renderPage(html, H, origin, index) {
     .replace(/<main id="main" tabindex="-1">[\s\S]*?<\/main>/, () => `<main id="main" tabindex="-1">${prerender(AW, H)}</main>`);
 }
 
-let tpl = null;
-const template = () => tpl || (tpl = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8'));
+const template = indexHtml;
 
 /* Seite zu einer Adresse: { status, redirect } oder { status, html } */
 function page(reqPath, origin, index) {

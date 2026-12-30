@@ -11,8 +11,13 @@ const r = express.Router();
 r.post('/login', ah(async (req, res) => {
   const email = str(req.body?.email, 254).toLowerCase();
   if (await S.limited(req, 'admin_login', email)) return bad(res, 'rate_limited', 429);
+  // ADMIN_EMAIL/ADMIN_PASSWORD (Secrets bei Cloudflare): solange gesetzt, legt die Anmeldung damit das Konto an oder setzt sein Passwort.
+  // So muss beim Start nichts berechnet werden. Nach der ersten Anmeldung ADMIN_PASSWORD löschen.
+  const envMail = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase(), envPw = process.env.ADMIN_PASSWORD || '';
+  if (envMail && envPw.length >= 12 && email === envMail && S.sameSecret(req.body?.pw, envPw)) await require('../adminAccount').ensureAdmin(envMail, envPw);
   const a = await q('SELECT id, password_hash FROM admins WHERE lower(email)=$1', [email]);
   if (!(await S.verifyPassword(req.body?.pw, a.rows[0]?.password_hash))) return bad(res, 'invalid_login', 401);
+  if (S.needsRehash(a.rows[0].password_hash)) await q('UPDATE admins SET password_hash=$1 WHERE id=$2', [await S.hashPassword(req.body.pw), a.rows[0].id]);
   await S.createSession(res, { adminId: a.rows[0].id });
   res.json({ ok: true });
 }));
@@ -57,6 +62,7 @@ r.patch('/orders/:num', ah(async (req, res) => {
 
 /* Export für die Logistik: CSV (Semikolon, UTF-8 mit BOM, öffnet in Excel) */
 r.get('/orders.csv', ah(async (req, res) => {
+  await q('INSERT INTO admin_access_log (admin_id, action, target) VALUES ($1, $2, $3)', [req.adminId || null, 'export_orders', req.query.status || null]);
   const st = STATUSES.includes(req.query.status) ? req.query.status : null;
   const rows = (await q(`SELECT o.order_number, o.invoice_number, to_char(o.created_at AT TIME ZONE 'Europe/Berlin', 'DD.MM.YYYY HH24:MI') AS datum, o.status, o.email,
       o.ship_first_name, o.ship_last_name, o.ship_street, o.ship_zip, o.ship_city, o.ship_phone, o.payment_method, o.payment_status, o.shipping_method, o.shipping_cents, o.total_cents,
@@ -102,6 +108,22 @@ r.patch('/variants/:id', ah(async (req, res) => {
   res.json({ variant: r0.rows[0] });
 }));
 
+// Kundenkartei, Warenkörbe ohne Bestellung, Erinnerungen, Protokoll der Einsichten
+r.use('/', require('./adminCustomers'));
+// Nachrichten zu Bestellungen (mit Überweisungsbelegen)
+r.use('/', require('./messages').admin);
+
+/* Tableau de bord: Besucher, Herkunft, Kasse, Bestellungen, Zahlungen, Konten je Tag (Berliner Zeit) */
+r.get('/stats', ah(async (req, res) => {
+  const ok = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && !isNaN(Date.parse(v));
+  const st = require('../stats');
+  const to = ok(req.query.to) ? req.query.to : st.today();
+  const from = ok(req.query.from) ? req.query.from : to;
+  const span = (Date.parse(to) - Date.parse(from)) / 864e5;
+  if (span < 0 || span > 366) return bad(res, 'period');
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(await st.report(from, to));
+}));
 r.get('/settings', ah(async (req, res) => { const s = await q('SELECT key, value FROM shop_settings'); res.json({ settings: Object.fromEntries(s.rows.map(x => [x.key, x.value])) }); }));
 r.patch('/settings', ah(async (req, res) => {
   const b = req.body || {};
